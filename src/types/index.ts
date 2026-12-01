@@ -153,6 +153,11 @@ export interface FeePolicy {
   receiptPrefix: string
   nextReceiptNumber: number
   blockResultsWhenFeesOutstanding: boolean
+  /**
+   * When true, students who have not paid, their parents, and staff can view
+   * published results. When false, results stay hidden until the balance is cleared.
+   */
+  allowResultsWithUnpaidFees: boolean
   overdueGraceDays: number
   /** Termly and monthly amount per fee category. */
   fees: FeeSchedule
@@ -226,6 +231,11 @@ export interface StudentPortalAccess {
   feeCleared: boolean
   /** Why a code cannot be issued right now (e.g. outstanding fees). */
   feeMessage?: string
+  /**
+   * True when a portal code may be issued. Fees can still be unpaid when the
+   * school allows results without payment.
+   */
+  canIssueCode?: boolean
 }
 
 export interface StudentPortalBatchRow {

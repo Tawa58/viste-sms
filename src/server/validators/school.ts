@@ -586,6 +586,7 @@ export const feePolicySchema = z.object({
   receiptPrefix: z.string().trim().min(1).max(12),
   nextReceiptNumber: z.number().int().min(1).max(9_999_999),
   blockResultsWhenFeesOutstanding: z.boolean(),
+  allowResultsWithUnpaidFees: z.boolean().optional(),
   overdueGraceDays: z.number().int().min(0).max(365),
   fees: z
     .object({

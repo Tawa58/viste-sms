@@ -882,7 +882,7 @@ function PortalCodesDialog({
   async function generate() {
     if (!classId || !studentService.issuePortalCodesForClass) return
     const ok = window.confirm(
-      `Generate new ${month} portal codes for fee-cleared students in ${selectedClass?.name ?? 'this class'}? Previous codes will stop working.`,
+      `Generate new ${month} portal codes for active students in ${selectedClass?.name ?? 'this class'}? Previous codes will stop working.`,
     )
     if (!ok) return
     setRunning(true)
@@ -915,8 +915,8 @@ function PortalCodesDialog({
         <DialogHeader>
           <DialogTitle>Student portal codes</DialogTitle>
           <DialogDescription>
-            Issue {month} sign-in codes for a class. Only students whose fees are cleared get a
-            code; codes expire at the end of the month.
+            Issue {month} sign-in codes for a class. Students who have not paid are included when
+            Settings allows results without fees. Codes expire at the end of the month.
           </DialogDescription>
         </DialogHeader>
 

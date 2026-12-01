@@ -22,6 +22,22 @@ export const PAYMENT_PLANS: { value: PaymentPlan; label: string; hint: string }[
   { value: 'MONTHLY', label: 'Monthly', hint: 'One invoice per month of the term' },
 ]
 
+/**
+ * Whether published results stay hidden until fees are cleared.
+ * A saved policy that never recorded this choice stays open, so students
+ * who have not paid, parents, and staff can view results until the school
+ * turns the lock on in Settings.
+ */
+export function resolveResultsAccess(policy: {
+  allowResultsWithUnpaidFees?: boolean
+}): { allowResultsWithUnpaidFees: boolean; blockResultsWhenFeesOutstanding: boolean } {
+  const allow = policy.allowResultsWithUnpaidFees !== false
+  return {
+    allowResultsWithUnpaidFees: allow,
+    blockResultsWhenFeesOutstanding: !allow,
+  }
+}
+
 export const FEE_LEVELS: { value: FeeLevel; label: string; classes: string }[] = [
   { value: 'ECD', label: 'ECD', classes: 'ECD A and ECD B' },
   { value: 'PRIMARY', label: 'Primary', classes: 'Grade 1 – 7' },

@@ -8,6 +8,7 @@ import {
   DEFAULT_MONTHS_PER_TERM,
   normalizeFeeSchedule,
   normalizeMonthsPerTerm,
+  resolveResultsAccess,
 } from '@/lib/fees'
 import type { FeePolicy, SchoolProfile } from '@/types'
 
@@ -27,7 +28,8 @@ export const DEFAULT_FEE_POLICY: FeePolicy = {
   currency: 'USD',
   receiptPrefix: 'VHS',
   nextReceiptNumber: 1001,
-  blockResultsWhenFeesOutstanding: true,
+  blockResultsWhenFeesOutstanding: false,
+  allowResultsWithUnpaidFees: true,
   overdueGraceDays: 14,
   fees: DEFAULT_FEE_SCHEDULE,
   monthsPerTerm: DEFAULT_MONTHS_PER_TERM,
@@ -78,9 +80,11 @@ export async function getFeePolicy(): Promise<FeePolicy> {
   const row = await getDoc<StoredFeePolicy>('settings', 'feePolicy')
   if (!row) return { ...DEFAULT_FEE_POLICY, fees: normalizeFeeSchedule(null) }
   const { termFees, ...rest } = row
+  const access = resolveResultsAccess(rest)
   return {
     ...DEFAULT_FEE_POLICY,
     ...rest,
+    ...access,
     fees: normalizeFeeSchedule(row.fees, termFees),
     monthsPerTerm: normalizeMonthsPerTerm(row.monthsPerTerm),
     id: 'feePolicy',
@@ -94,20 +98,31 @@ export async function getFeePolicyService(session: SessionContext): Promise<FeeP
 
 export async function updateFeePolicyService(
   session: SessionContext,
-  input: Omit<FeePolicy, 'id' | 'updatedAt' | 'updatedBy' | 'fees' | 'monthsPerTerm'> & {
+  input: Omit<
+    FeePolicy,
+    'id' | 'updatedAt' | 'updatedBy' | 'fees' | 'monthsPerTerm' | 'allowResultsWithUnpaidFees'
+  > & {
     fees?: FeePolicy['fees']
     monthsPerTerm?: number
+    allowResultsWithUnpaidFees?: boolean
   },
 ): Promise<FeePolicy> {
   requirePermission(session, 'settings.manage')
   const current =
     input.fees && input.monthsPerTerm !== undefined ? null : await getFeePolicy()
+  const access = resolveResultsAccess({
+    allowResultsWithUnpaidFees:
+      typeof input.allowResultsWithUnpaidFees === 'boolean'
+        ? input.allowResultsWithUnpaidFees
+        : !input.blockResultsWhenFeesOutstanding,
+  })
   const row: FeePolicy = {
     id: 'feePolicy',
     currency: input.currency.trim().toUpperCase() || 'USD',
     receiptPrefix: input.receiptPrefix.trim().toUpperCase() || 'VHS',
     nextReceiptNumber: Math.max(1, Math.floor(input.nextReceiptNumber)),
-    blockResultsWhenFeesOutstanding: Boolean(input.blockResultsWhenFeesOutstanding),
+    blockResultsWhenFeesOutstanding: access.blockResultsWhenFeesOutstanding,
+    allowResultsWithUnpaidFees: access.allowResultsWithUnpaidFees,
     overdueGraceDays: Math.max(0, Math.min(365, Math.floor(input.overdueGraceDays))),
     fees: normalizeFeeSchedule(input.fees ?? current?.fees),
     monthsPerTerm: normalizeMonthsPerTerm(input.monthsPerTerm ?? current?.monthsPerTerm),

@@ -220,13 +220,19 @@ export function StudentPortalAccessCard({
                   : access.feeMessage ?? 'Not cleared'}
               </dd>
             </div>
+            {!access.feeCleared && access.canIssueCode ? (
+              <div>
+                <dt className="text-muted-foreground">Results</dt>
+                <dd>Open even though fees are unpaid</dd>
+              </div>
+            ) : null}
           </dl>
 
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               loading={busy}
-              disabled={!access.feeCleared}
+              disabled={!(access.canIssueCode ?? access.feeCleared)}
               onClick={() => void issue()}
             >
               <RefreshCw className="h-3.5 w-3.5" />
