@@ -214,6 +214,8 @@ export function SettingsPage() {
         breadcrumbs={[{ label: 'Home', to: '/dashboard' }, { label: 'Settings' }]}
       />
 
+      {schoolAdmin ? <ResultsAccessCard /> : null}
+
       <Tabs value={activeTab} onValueChange={setTab}>
         <TabsList className="mb-4 flex h-auto flex-wrap gap-1">
           <TabsTrigger value="profile">My profile</TabsTrigger>
@@ -1029,12 +1031,102 @@ function AcademicSettingsPanel() {
   )
 }
 
+const RESULTS_ACCESS_EVENT = 'viste:results-access'
+
+function ResultsAccessCard() {
+  const [allow, setAllow] = useState(true)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    const load = async () => {
+      try {
+        const policy = await catalogService.getFeePolicy()
+        if (mounted) setAllow(policy.allowResultsWithUnpaidFees !== false)
+      } catch (err) {
+        console.error(err)
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+    void load()
+    const onChange = () => {
+      void load()
+    }
+    window.addEventListener(RESULTS_ACCESS_EVENT, onChange)
+    return () => {
+      mounted = false
+      window.removeEventListener(RESULTS_ACCESS_EVENT, onChange)
+    }
+  }, [])
+
+  async function setAndSave(next: boolean) {
+    const previous = allow
+    setAllow(next)
+    setSaving(true)
+    try {
+      const current = await catalogService.getFeePolicy()
+      await notify.process(
+        () =>
+          catalogService.updateFeePolicy({
+            ...feePolicyForm(current),
+            allowResultsWithUnpaidFees: next,
+            blockResultsWhenFeesOutstanding: !next,
+          }),
+        {
+          loading: 'Saving results access…',
+          success: next
+            ? 'Unpaid students, parents, and staff can view results'
+            : 'Results stay hidden until fees are cleared',
+          error: 'Could not save results access',
+        },
+      )
+      window.dispatchEvent(new Event(RESULTS_ACCESS_EVENT))
+    } catch {
+      setAllow(previous)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <CardTitle>Results when fees are unpaid</CardTitle>
+        <CardDescription>
+          Choose whether students who have not paid, their parents, and everyone else can open
+          published results.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+          <div>
+            <p className="text-sm font-medium">Let everyone view results when fees are unpaid</p>
+            <p className="text-xs text-muted-foreground">
+              On: unpaid students, parents, and staff can see published results, and portal codes
+              can be issued. Off: results stay hidden until the balance is cleared.
+            </p>
+          </div>
+          <Switch
+            checked={allow}
+            disabled={loading || saving}
+            onCheckedChange={(checked) => void setAndSave(checked)}
+          />
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function feePolicyForm(policy: FeePolicy): Omit<FeePolicy, 'id' | 'updatedAt' | 'updatedBy'> {
+  const allowUnpaid = policy.allowResultsWithUnpaidFees !== false
   return {
     currency: policy.currency,
     receiptPrefix: policy.receiptPrefix,
     nextReceiptNumber: policy.nextReceiptNumber,
-    blockResultsWhenFeesOutstanding: policy.blockResultsWhenFeesOutstanding,
+    blockResultsWhenFeesOutstanding: !allowUnpaid,
+    allowResultsWithUnpaidFees: allowUnpaid,
     overdueGraceDays: policy.overdueGraceDays,
     fees: normalizeFeeSchedule(policy.fees),
     monthsPerTerm: normalizeMonthsPerTerm(policy.monthsPerTerm),
@@ -1094,7 +1186,7 @@ function FeePolicyPanel() {
 
   useEffect(() => {
     let mounted = true
-    void (async () => {
+    const load = async (announceError: boolean) => {
       try {
         const policy = await catalogService.getFeePolicy()
         if (!mounted) return
@@ -1102,13 +1194,31 @@ function FeePolicyPanel() {
         setSavedFees(normalizeFeeSchedule(policy.fees))
       } catch (err) {
         console.error(err)
-        notify.error('Could not load fee policy')
+        if (announceError) notify.error('Could not load fee policy')
       } finally {
         if (mounted) setLoading(false)
       }
-    })()
+    }
+    void load(true)
+    const onAccess = () => {
+      void catalogService.getFeePolicy().then((policy) => {
+        if (!mounted) return
+        const allowUnpaid = policy.allowResultsWithUnpaidFees !== false
+        setForm((current) =>
+          current
+            ? {
+                ...current,
+                allowResultsWithUnpaidFees: allowUnpaid,
+                blockResultsWhenFeesOutstanding: !allowUnpaid,
+              }
+            : current,
+        )
+      })
+    }
+    window.addEventListener(RESULTS_ACCESS_EVENT, onAccess)
     return () => {
       mounted = false
+      window.removeEventListener(RESULTS_ACCESS_EVENT, onAccess)
     }
   }, [])
 
@@ -1124,6 +1234,7 @@ function FeePolicyPanel() {
       })
       setForm(feePolicyForm(next))
       setSavedFees(next.fees)
+      window.dispatchEvent(new Event(RESULTS_ACCESS_EVENT))
       const feesChanged = FEE_CATEGORIES.some(
         (c) =>
           next.fees[c.value].termly !== previousFees?.[c.value].termly ||
@@ -1300,18 +1411,26 @@ function FeePolicyPanel() {
             </p>
           </Field>
         </div>
-        <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
           <div>
-            <p className="text-sm font-medium">Block results when fees are outstanding</p>
+            <p className="text-sm font-medium">Students who have not paid can view results</p>
             <p className="text-xs text-muted-foreground">
-              Parents and students see a fees lock until balances are cleared
+              When this is on, unpaid students, their parents, and everyone else can open
+              published results. Turn it off to hide results until the balance is cleared.
+              Saving fee amounts keeps this choice.
             </p>
           </div>
           <Switch
-            checked={form.blockResultsWhenFeesOutstanding}
+            checked={form.allowResultsWithUnpaidFees}
             onCheckedChange={(checked) =>
               setForm((f) =>
-                f ? { ...f, blockResultsWhenFeesOutstanding: checked } : f,
+                f
+                  ? {
+                      ...f,
+                      allowResultsWithUnpaidFees: checked,
+                      blockResultsWhenFeesOutstanding: !checked,
+                    }
+                  : f,
               )
             }
           />

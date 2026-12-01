@@ -15,6 +15,7 @@ import { AppError, badRequest, notFound } from '@/server/errors'
 import { forget } from '@/server/http/memo'
 import { getDoc, setDoc } from '@/server/repositories/firestore-repo'
 import { computeConfirmedPaid, resolveBillingTerm } from '@/server/services/finance-service'
+import { getFeePolicy } from '@/server/services/school-settings-service'
 import {
   currentPortalMonth,
   formatPortalMonth,
@@ -118,6 +119,7 @@ function toDto(
   student: Student,
   row: PortalRow | null,
   fees: { cleared: boolean; message?: string },
+  canIssueCode: boolean,
 ): StudentPortalAccess {
   return {
     studentId: student.id,
@@ -131,7 +133,18 @@ function toDto(
     issuedByName: row?.issuedByName,
     feeCleared: fees.cleared,
     feeMessage: fees.message,
+    canIssueCode,
   }
+}
+
+async function portalIssueAllowed(studentId: string): Promise<{
+  cleared: boolean
+  message?: string
+  canIssueCode: boolean
+}> {
+  const [fees, policy] = await Promise.all([portalFeeStatus(studentId), getFeePolicy()])
+  const canIssueCode = !policy.blockResultsWhenFeesOutstanding || fees.cleared
+  return { ...fees, canIssueCode }
 }
 
 async function loadStudent(studentId: string): Promise<Student> {
@@ -148,9 +161,9 @@ export async function getStudentPortalAccess(
   const student = await loadStudent(studentId)
   const [row, fees] = await Promise.all([
     getDoc<PortalRow>(COLLECTION, studentId),
-    portalFeeStatus(studentId),
+    portalIssueAllowed(studentId),
   ])
-  return toDto(student, row, fees)
+  return toDto(student, row, fees, fees.canIssueCode)
 }
 
 /** Create or refresh the student's Firebase login with a fresh code valid for this month. */
@@ -161,8 +174,8 @@ async function issueCode(
   if (student.status !== 'ACTIVE') {
     throw badRequest('Only active students can be given portal access')
   }
-  const fees = await portalFeeStatus(student.id)
-  if (!fees.cleared) throw badRequest(fees.message ?? 'Fees not cleared')
+  const fees = await portalIssueAllowed(student.id)
+  if (!fees.canIssueCode) throw badRequest(fees.message ?? 'Fees not cleared')
 
   const code = generateCode()
   const authEmail = studentPortalEmail(student.studentNumber)
@@ -243,7 +256,8 @@ export async function issueStudentPortalCode(
     requestId,
     metadata: { validMonth: row.validMonth },
   })
-  return toDto(student, row, { cleared: true })
+  const fees = await portalIssueAllowed(studentId)
+  return toDto(student, row, fees, true)
 }
 
 export async function revokeStudentPortalAccess(
@@ -274,10 +288,11 @@ export async function revokeStudentPortalAccess(
     entityId: studentId,
     requestId,
   })
-  return toDto(student, next, await portalFeeStatus(studentId))
+  const fees = await portalIssueAllowed(studentId)
+  return toDto(student, next, fees, fees.canIssueCode)
 }
 
-/** Issue this month's codes for every active, fee-cleared student in a class. */
+/** Issue this month's codes for every active student in a class. Unpaid students are included when Settings allows results without fees. */
 export async function issuePortalCodesForClass(
   session: SessionContext,
   classId: string,
@@ -343,7 +358,7 @@ export async function assertStudentPortalActive(studentId: string): Promise<void
   }
   if (status === 'EXPIRED') {
     throw portalLocked(
-      `Your portal code for ${formatPortalMonth(row!.validMonth)} has expired. Get this month's code from the school office once fees are cleared.`,
+      `Your portal code for ${formatPortalMonth(row!.validMonth)} has expired. Get this month's code from the school office.`,
     )
   }
   throw portalLocked('No portal code has been issued for you yet. Please contact the school office.')
