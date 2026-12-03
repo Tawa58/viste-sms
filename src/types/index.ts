@@ -1468,7 +1468,7 @@ export interface StudentPortalBundle {
   subjects: StudentPortalSubject[]
   attendance: StudentPortalAttendance
   results: ResultPortalView
-  /** ECD checklist released to the portal for the current term (fee-cleared learners only). */
+  /** Released ECD checklist for this learner (fee-cleared learners only). */
   ecdChecklist?: EcdChecklist | null
   /** Published results grouped for the results sheet; empty while locked by fees. */
   resultPeriods: StudentResultPeriod[]

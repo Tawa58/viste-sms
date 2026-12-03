@@ -28,14 +28,21 @@ import {
 export class FirebaseAuthService implements AuthService {
   async login(email: string, password: string, _remember = true): Promise<AuthUser> {
     const isStudent = isStudentNumberIdentifier(email)
+    const { clearAuthTokenCache, invalidateApiCache } = await import('@/services/api/http-client')
+    clearAuthTokenCache()
+    invalidateApiCache()
     const cred = await signInWithEmailAndPassword(
       getFirebaseAuth(),
       isStudent ? studentPortalEmail(email) : email.trim().toLowerCase(),
       isStudent ? password.trim() : password,
     )
     try {
-      const { apiFetch } = await import('@/services/api/http-client')
-      const me = await apiFetch<{ user: AuthUser }>('/api/v1/auth/me')
+      const { apiFetch, clearAuthTokenCache, invalidateApiCache } = await import(
+        '@/services/api/http-client'
+      )
+      clearAuthTokenCache()
+      invalidateApiCache()
+      const me = await apiFetch<{ user: AuthUser }>('/api/v1/auth/me', { skipCache: true })
       return me.user
     } catch (err) {
       await signOut(getFirebaseAuth()).catch(() => undefined)

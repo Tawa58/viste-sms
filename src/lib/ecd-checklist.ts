@@ -368,6 +368,25 @@ export function isEcdReleasedToPortal(status: string | undefined | null) {
   return normalizeEcdStatus(status) === 'PUBLISHED'
 }
 
+/**
+ * The checklist this learner may see. Prefer the requested term when it has
+ * been released; otherwise the latest released sheet. A row stored against a
+ * different learner is never returned.
+ */
+export function pickReleasedEcdChecklist<
+  T extends { studentId: string; termId: string; status?: string | null; updatedAt?: string },
+>(rows: T[], studentId: string, preferredTermId?: string | null): T | null {
+  const own = rows.filter(
+    (row) => row.studentId === studentId && isEcdReleasedToPortal(row.status),
+  )
+  if (own.length === 0) return null
+  if (preferredTermId) {
+    const preferred = own.find((row) => row.termId === preferredTermId)
+    if (preferred) return preferred
+  }
+  return [...own].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0] ?? null
+}
+
 export function isEcdPendingApproval(status: string | undefined | null) {
   const n = normalizeEcdStatus(status)
   return n === 'SUBMITTED' || n === 'UNDER_REVIEW' || n === 'APPROVED'

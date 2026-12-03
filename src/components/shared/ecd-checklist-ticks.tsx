@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ECD_CHECKLIST_SECTIONS,
   ECD_OVERALL_LABELS,
@@ -7,7 +8,10 @@ import {
   summariseEcdRatings,
   type EcdRating,
 } from '@/lib/ecd-checklist'
+import { downloadEcdChecklistPdf } from '@/lib/ecd-checklist-pdf'
+import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import type { EcdChecklist } from '@/types'
 
 export function EcdTickBox({
@@ -112,19 +116,26 @@ export function EcdChecklistTicks({
 export function EcdResultsSheet({
   sheet,
   learnerName,
+  studentNumber,
   className,
   termName,
 }: {
   sheet: EcdChecklist
   learnerName: string
+  studentNumber?: string
   className?: string
   termName?: string
 }) {
   const summary = summariseEcdRatings(sheet.ratings)
+  const [downloading, setDownloading] = useState(false)
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-muted/30 px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+        <div>
         <p className="font-display text-lg font-semibold">{learnerName}</p>
+        {studentNumber ? (
+          <p className="text-sm font-medium">Student number {studentNumber}</p>
+        ) : null}
         <p className="text-sm text-muted-foreground">
           {className ? `${className} · ` : ''}
           {ecdStageLabel(sheet.stage)}
@@ -146,6 +157,38 @@ export function EcdResultsSheet({
           ✓ Achieved {summary.A} · Developing {summary.D} · Not yet {summary.NY}
           {sheet.overall ? ` · ${ECD_OVERALL_LABELS[sheet.overall]}` : ''}
         </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="print:hidden"
+          loading={downloading}
+          onClick={() => {
+            setDownloading(true)
+            void downloadEcdChecklistPdf(
+              [
+                {
+                  sheet,
+                  learnerName,
+                  studentNumber,
+                  className,
+                  termName,
+                },
+              ],
+              `${learnerName || 'learner'}-ecd-checklist`,
+            )
+              .then(() => notify.success('Checklist downloaded'))
+              .catch((err) =>
+                notify.error(
+                  'Could not download the checklist',
+                  err instanceof Error ? err.message : undefined,
+                ),
+              )
+              .finally(() => setDownloading(false))
+          }}
+        >
+          Download checklist
+        </Button>
       </div>
       <EcdChecklistTicks ratings={sheet.ratings} readOnly />
       {(sheet.strengths || sheet.improvements || sheet.interventions || sheet.comments) && (

@@ -62,7 +62,7 @@ export async function listCollection<T extends { id: string }>(
   }
 
   const snap = await q.get()
-  const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T)
+  const items = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T)
   const last = snap.docs[snap.docs.length - 1] as QueryDocumentSnapshot | undefined
   const nextCursor =
     last && snap.docs.length === Math.min(Math.max(opts?.limit ?? 50, 1), 100)
@@ -78,7 +78,7 @@ export async function getDoc<T extends { id: string }>(
 ): Promise<T | null> {
   const snap = await getAdminDb().collection(collection).doc(id).get()
   if (!snap.exists) return null
-  return { id: snap.id, ...snap.data() } as T
+  return { ...snap.data(), id: snap.id } as T
 }
 
 export async function setDoc(

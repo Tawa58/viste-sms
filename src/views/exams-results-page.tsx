@@ -31,6 +31,7 @@ import {
   type ExamComponentKey,
 } from '@/lib/exam-papers'
 import { EcdResultsSheet } from '@/components/shared/ecd-checklist-ticks'
+import { downloadEcdChecklistPdf } from '@/lib/ecd-checklist-pdf'
 import {
   ECD_OVERALL_LABELS,
   ecdStatusLabel,
@@ -1544,7 +1545,10 @@ export function ResultsPage() {
             : null
           if (!mounted) return
           setView(portal)
-          const released = sheet && isEcdReleasedToPortal(sheet.status)
+          const released =
+            sheet &&
+            sheet.studentId === user.studentId &&
+            isEcdReleasedToPortal(sheet.status)
           const feesOk = portal.accessState !== 'RESULTS_LOCKED_FEES'
           setEcdSheet(released && feesOk ? sheet : null)
         }
@@ -1786,9 +1790,10 @@ function StaffClassResultsPage() {
   const [ecdRows, setEcdRows] = useState<EcdChecklist[]>([])
   const [ecdSheet, setEcdSheet] = useState<EcdChecklist | null>(null)
   const [loadingEcd, setLoadingEcd] = useState(false)
+  const [loadingEcdSheet, setLoadingEcdSheet] = useState(false)
   const [slipKind, setSlipKind] = useState<SlipKind>('MONTHLY')
   const [slipSubjectId, setSlipSubjectId] = useState('')
-  const [printing, setPrinting] = useState<'one' | 'class' | 'subject' | null>(null)
+  const [printing, setPrinting] = useState<'one' | 'class' | 'subject' | 'ecd' | null>(null)
   const selectedClass = classes.find((c) => c.id === classId)
   const ecdMode = Boolean(selectedClass && isEcdClass(selectedClass))
 
@@ -1905,15 +1910,25 @@ function StaffClassResultsPage() {
     if (!selectedId) {
       setView(null)
       setEcdSheet(null)
+      setLoadingEcdSheet(false)
       return
     }
     let cancelled = false
+    setView(null)
+    setEcdSheet(null)
     if (ecdMode) {
-      if (!termId) return
+      if (!termId) {
+        setLoadingEcdSheet(false)
+        return () => {
+          cancelled = true
+        }
+      }
+      setLoadingEcdSheet(true)
       void catalogService
         .getEcdChecklist(selectedId, termId)
         .then((sheet) => {
-          if (!cancelled) setEcdSheet(sheet)
+          if (cancelled) return
+          setEcdSheet(sheet && sheet.studentId === selectedId ? sheet : null)
         })
         .catch((err) => {
           console.error(err)
@@ -1922,10 +1937,14 @@ function StaffClassResultsPage() {
             notify.error('Could not load this learner’s ECD checklist')
           }
         })
+        .finally(() => {
+          if (!cancelled) setLoadingEcdSheet(false)
+        })
       return () => {
         cancelled = true
       }
     }
+    setLoadingEcdSheet(false)
     void catalogService
       .getResultPortal(selectedId)
       .then((portal) => {
@@ -1975,6 +1994,46 @@ function StaffClassResultsPage() {
       )
     } catch (err) {
       notify.error('Could not create the results slips', err instanceof Error ? err.message : undefined)
+    } finally {
+      setPrinting(null)
+    }
+  }
+
+  async function downloadReleasedChecklists() {
+    if (!classId) return
+    const termName = terms.find((t) => t.id === termId)?.name
+    const byStudent = new Map(ecdRows.map((row) => [row.studentId, row]))
+    const released = students.flatMap((student) => {
+      const sheet = byStudent.get(student.id)
+      if (!sheet || sheet.studentId !== student.id || !isEcdReleasedToPortal(sheet.status)) return []
+      return [
+        {
+          sheet,
+          learnerName: fullName(student),
+          studentNumber: student.studentNumber,
+          className: selectedClass?.name,
+          termName,
+        },
+      ]
+    })
+    if (released.length === 0) {
+      notify.error('No released ECD checklists for this class and term')
+      return
+    }
+    setPrinting('ecd')
+    try {
+      await downloadEcdChecklistPdf(
+        released,
+        `${selectedClass?.name || 'class'}-ecd-checklists`,
+      )
+      notify.success(
+        released.length === 1 ? 'Checklist downloaded' : `Downloaded ${released.length} checklists`,
+      )
+    } catch (err) {
+      notify.error(
+        'Could not download the checklists',
+        err instanceof Error ? err.message : undefined,
+      )
     } finally {
       setPrinting(null)
     }
@@ -2236,11 +2295,23 @@ function StaffClassResultsPage() {
           ) : ecdMode && loadingEcd ? (
             <p className="text-sm text-muted-foreground">Loading ECD checklists…</p>
           ) : ecdMode ? (
+            <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                loading={printing === 'ecd'}
+                disabled={printing !== null}
+                onClick={() => void downloadReleasedChecklists()}
+              >
+                Download released checklists
+              </Button>
+            </div>
             <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-muted/60 text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">#</th>
+                    <th className="px-3 py-2">Student number</th>
                     <th className="px-3 py-2">Name</th>
                     <th className="px-3 py-2 text-center">✓ A</th>
                     <th className="px-3 py-2 text-center">✓ D</th>
@@ -2252,7 +2323,7 @@ function StaffClassResultsPage() {
                 <tbody>
                   {rows.length === 0 ? (
                     <tr>
-                      <td className="px-3 py-6 text-muted-foreground" colSpan={7}>
+                      <td className="px-3 py-6 text-muted-foreground" colSpan={8}>
                         No learners in this class match the search.
                       </td>
                     </tr>
@@ -2269,6 +2340,9 @@ function StaffClassResultsPage() {
                           onClick={() => setSelectedId(student.id)}
                         >
                           <td className="px-3 py-2 text-muted-foreground">{index + 1}</td>
+                          <td className="px-3 py-2 font-mono text-xs">
+                            {student.studentNumber || '—'}
+                          </td>
                           <td className="px-3 py-2 font-medium">{fullName(student)}</td>
                           <td className="px-3 py-2 text-center font-semibold">
                             {summaryTicks ? summaryTicks.A : '—'}
@@ -2291,6 +2365,7 @@ function StaffClassResultsPage() {
                   )}
                 </tbody>
               </table>
+            </div>
             </div>
           ) : loadingSummary ? (
             <p className="text-sm text-muted-foreground">Loading {selectedClass?.name} results…</p>
@@ -2384,15 +2459,18 @@ function StaffClassResultsPage() {
         </CardContent>
       </Card>
 
-      {ecdMode && selectedId && ecdSheet ? (
+      {ecdMode && selectedId && ecdSheet && ecdSheet.studentId === selectedId ? (
         <EcdResultsSheet
           sheet={ecdSheet}
           learnerName={
             studentById.get(selectedId) ? fullName(studentById.get(selectedId)!) : 'Learner'
           }
+          studentNumber={studentById.get(selectedId)?.studentNumber}
           className={selectedClass?.name}
           termName={terms.find((t) => t.id === termId)?.name}
         />
+      ) : ecdMode && selectedId && loadingEcdSheet ? (
+        <p className="text-sm text-muted-foreground">Loading this learner’s checklist…</p>
       ) : ecdMode && selectedId && !ecdSheet ? (
         <Alert title="No checklist for this term yet" tone="info">
           Open ECD checklist to tick this learner’s skills for the selected term.

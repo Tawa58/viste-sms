@@ -1,3 +1,4 @@
+import { freshIdToken } from '@/lib/id-token-cache'
 import { getFirebaseAuth } from '@/services/firebase/app'
 
 export class ApiClientError extends Error {
@@ -42,7 +43,13 @@ export function isForbiddenOrUnauthorized(err: unknown): boolean {
 }
 
 let tokenPromise: Promise<string> | null = null
-let tokenCached: { at: number; token: string } | null = null
+let tokenCached: { at: number; token: string; uid: string } | null = null
+const ID_TOKEN_TTL_MS = 50_000
+
+export function apiCacheKey(method: string, url: string) {
+  const uid = getFirebaseAuth().currentUser?.uid ?? 'signed-out'
+  return `${uid}:${method}:${url}`
+}
 
 async function getIdToken(): Promise<string> {
   const user = getFirebaseAuth().currentUser
@@ -50,12 +57,15 @@ async function getIdToken(): Promise<string> {
     throw new ApiClientError(401, 'UNAUTHORIZED', 'Not signed in')
   }
   const now = Date.now()
-  if (tokenCached && now - tokenCached.at < 50_000) return tokenCached.token
+  const fresh = freshIdToken(tokenCached, user.uid, now, ID_TOKEN_TTL_MS)
+  if (fresh) return fresh
+  if (tokenCached && tokenCached.uid !== user.uid) tokenCached = null
   if (!tokenPromise) {
+    const uid = user.uid
     tokenPromise = user
       .getIdToken()
       .then((token) => {
-        tokenCached = { at: Date.now(), token }
+        tokenCached = { at: Date.now(), token, uid }
         return token
       })
       .finally(() => {
@@ -105,7 +115,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const url = path.startsWith('/') ? path : `/api/v1/${path}`
-  const cacheKey = `${method}:${url}`
+  const cacheKey = apiCacheKey(method, url)
   const ttl = init?.cacheTtlMs ?? DEFAULT_TTL_MS
   const skipCache = Boolean(init?.skipCache) || method !== 'GET'
 

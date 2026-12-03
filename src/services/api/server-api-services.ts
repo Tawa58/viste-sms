@@ -4,6 +4,7 @@
  */
 import {
   apiFetch,
+  clearAuthTokenCache,
   invalidateApiCache,
   isApiClientError,
   isForbiddenOrUnauthorized,
@@ -78,6 +79,8 @@ import { isStudentNumberIdentifier, studentPortalEmail } from '@/lib/student-por
 export class ApiAuthService implements AuthService {
   async login(email: string, password: string) {
     const isStudent = isStudentNumberIdentifier(email)
+    clearAuthTokenCache()
+    invalidateApiCache()
     try {
       await signInWithEmailAndPassword(
         getFirebaseAuth(),
@@ -100,6 +103,8 @@ export class ApiAuthService implements AuthService {
       }
       throw err
     }
+    clearAuthTokenCache()
+    invalidateApiCache()
     try {
       const me = await this.session()
       void apiFetch('/api/v1/auth/activity', {
@@ -633,6 +638,7 @@ export const apiCatalogService = {
   getEcdChecklist: (studentId: string, termId: string) =>
     apiFetch<EcdChecklist | null>(
       `/api/v1/ecd-checklists?studentId=${encodeURIComponent(studentId)}&termId=${encodeURIComponent(termId)}`,
+      { skipCache: true },
     ),
   getPendingEcdChecklists: () =>
     apiFetch<EcdChecklist[]>('/api/v1/ecd-checklists?kind=pending', { skipCache: true }),
@@ -929,5 +935,7 @@ export const apiCatalogService = {
   getAuditLogs: () => apiFetch<AuditLog[]>('/api/v1/audit-logs'),
   getResultPortals: async (): Promise<ResultPortalView[]> => [],
   getResultPortal: (studentId: string) =>
-    apiFetch<ResultPortalView>(`/api/v1/results?studentId=${encodeURIComponent(studentId)}`),
+    apiFetch<ResultPortalView>(`/api/v1/results?studentId=${encodeURIComponent(studentId)}`, {
+      skipCache: true,
+    }),
 }

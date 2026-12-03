@@ -20,6 +20,7 @@ import {
   currentPortalMonth,
   formatPortalMonth,
   portalMonthExpiry,
+  resolvePortalLoginOwner,
   studentPortalEmail,
 } from '@/lib/student-portal'
 import type {
@@ -166,6 +167,66 @@ export async function getStudentPortalAccess(
   return toDto(student, row, fees, fees.canIssueCode)
 }
 
+const PORTAL_NUMBER_CONFLICT =
+  'Another learner already uses this student number for portal login. Give each learner a unique student number, then issue a new code.'
+
+/** Stop a second learner from taking over a login that already belongs to someone else. */
+async function assertPortalEmailAvailable(authEmail: string, studentId: string) {
+  const snap = await getAdminDb()
+    .collection(COLLECTION)
+    .where('authEmail', '==', authEmail)
+    .limit(5)
+    .get()
+  const other = snap.docs.find((doc) => doc.id !== studentId && !doc.data().revokedAt)
+  if (other) throw badRequest(PORTAL_NUMBER_CONFLICT)
+}
+
+/**
+ * The learner this Firebase login actually belongs to.
+ * Issuing codes used to reuse one login when student numbers collapsed to the
+ * same address, and the last write decided which child the portal showed.
+ */
+export async function canonicalPortalStudentId(
+  uid: string,
+  email: string,
+  profileStudentId?: string,
+): Promise<{ studentId: string; name?: string } | undefined> {
+  const snap = await getAdminDb()
+    .collection(COLLECTION)
+    .where('authUid', '==', uid)
+    .limit(10)
+    .get()
+  const rows = snap.docs.map((doc) => {
+    const data = doc.data() as Partial<PortalRow>
+    return {
+      studentId: data.studentId || doc.id,
+      studentNumber: data.studentNumber || '',
+      authEmail: data.authEmail,
+    }
+  })
+  if (rows.length === 0) return profileStudentId ? { studentId: profileStudentId } : undefined
+  const resolved = resolvePortalLoginOwner(email, rows)
+  if (!resolved.ok) {
+    if (resolved.reason === 'shared') {
+      throw portalLocked(
+        'This portal login is shared by more than one learner, so results cannot be shown. Ask the office to give each learner a unique student number and a new portal code.',
+      )
+    }
+    return profileStudentId ? { studentId: profileStudentId } : undefined
+  }
+  let name: string | undefined
+  if (resolved.studentId !== profileStudentId) {
+    const student = await getDoc<Student>('students', resolved.studentId)
+    name = student ? studentName(student) : undefined
+    await getAdminDb()
+      .collection('users')
+      .doc(uid)
+      .set({ studentId: resolved.studentId, ...(name ? { name } : {}) }, { merge: true })
+    forget(`session:${uid}`)
+  }
+  return { studentId: resolved.studentId, name }
+}
+
 /** Create or refresh the student's Firebase login with a fresh code valid for this month. */
 async function issueCode(
   session: SessionContext,
@@ -179,6 +240,7 @@ async function issueCode(
 
   const code = generateCode()
   const authEmail = studentPortalEmail(student.studentNumber)
+  await assertPortalEmailAvailable(authEmail, student.id)
   const displayName = studentName(student)
   const existing = await getDoc<PortalRow>(COLLECTION, student.id)
   const auth = getAdminAuth()
@@ -199,6 +261,20 @@ async function issueCode(
     } catch (err) {
       if ((err as { code?: string }).code !== 'auth/email-already-exists') throw err
       const user = await auth.getUserByEmail(authEmail)
+      const linked = await getDoc<{ id: string; studentId?: string; role?: string }>('users', user.uid)
+      if (linked?.role && linked.role !== 'STUDENT') {
+        throw badRequest(
+          'This student number matches a staff login. Change the student number and try again.',
+        )
+      }
+      if (linked?.studentId && linked.studentId !== student.id) {
+        const owner = await getDoc<PortalRow>(COLLECTION, linked.studentId)
+        const ownerStillUsesEmail =
+          owner &&
+          !owner.revokedAt &&
+          (owner.authEmail || studentPortalEmail(owner.studentNumber)) === authEmail
+        if (ownerStillUsesEmail) throw badRequest(PORTAL_NUMBER_CONFLICT)
+      }
       await auth.updateUser(user.uid, { password: code, displayName, disabled: false })
       authUid = user.uid
     }

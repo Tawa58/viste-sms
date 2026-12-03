@@ -211,6 +211,7 @@ export function EcdChecklistPage() {
 
       {student && selectedClass && selectedTerm ? (
         <EcdChecklistForm
+          key={student.id}
           student={student}
           klass={selectedClass}
           term={selectedTerm}
