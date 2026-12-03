@@ -1176,8 +1176,8 @@ function EcdApprovalsPanel({
       <CardHeader>
         <CardTitle>Pending ECD checklists</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Review and release ECD learner development sheets. Learners only see them after release,
-          and only when fees are cleared.
+          Completed checklists are already on the learner portal. Deny one to take it off.
+          A checklist stays hidden when the school blocks results for unpaid fees.
         </p>
       </CardHeader>
       <CardContent>
@@ -2017,7 +2017,7 @@ function StaffClassResultsPage() {
       ]
     })
     if (released.length === 0) {
-      notify.error('No released ECD checklists for this class and term')
+      notify.error('No portal checklists for this class and term')
       return
     }
     setPrinting('ecd')
@@ -2303,7 +2303,7 @@ function StaffClassResultsPage() {
                 disabled={printing !== null}
                 onClick={() => void downloadReleasedChecklists()}
               >
-                Download released checklists
+                Download portal checklists
               </Button>
             </div>
             <div className="overflow-x-auto rounded-xl border border-border">

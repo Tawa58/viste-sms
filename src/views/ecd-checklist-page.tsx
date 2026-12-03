@@ -398,10 +398,10 @@ function EcdChecklistForm({
             signatures,
           } satisfies EcdChecklistWrite),
         {
-          loading: status === 'SUBMITTED' ? 'Submitting for approval…' : 'Saving draft…',
+          loading: status === 'SUBMITTED' ? 'Sending to the portal…' : 'Saving draft…',
           success:
             status === 'SUBMITTED'
-              ? 'Submitted for admin approval — not visible to parents yet'
+              ? 'On the learner’s portal. It stays hidden only when unpaid fees are blocking results.'
               : 'Draft saved — you can finish later',
           error: 'Could not save the checklist',
         },
@@ -620,7 +620,7 @@ function EcdChecklistForm({
             Save draft
           </Button>
           <Button loading={saving} onClick={() => void save('SUBMITTED')}>
-            Submit for admin approval
+            Send to the portal
           </Button>
         </div>
       ) : canEnter && lockedForTeacher ? null : (
