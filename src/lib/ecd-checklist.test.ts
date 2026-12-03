@@ -23,11 +23,31 @@ describe('pickReleasedEcdChecklist', () => {
     expect(picked?.studentId).toBe('stu_aiden')
   })
 
-  it('does not fall back to another learner when this learner has no released sheet', () => {
+  it('does not fall back to another learner when this learner has no finished sheet', () => {
     expect(
       pickReleasedEcdChecklist(
-        [kunaishe, { ...aiden, status: 'SUBMITTED' }],
+        [kunaishe, { ...aiden, status: 'DRAFT' }],
         'stu_aiden',
+        'term-3',
+      ),
+    ).toBeNull()
+  })
+
+  it('shows a completed checklist without a separate release', () => {
+    expect(
+      pickReleasedEcdChecklist(
+        [{ ...kunaishe, status: 'COMPLETED' }],
+        'stu_kunaishe',
+        'term-3',
+      )?.studentId,
+    ).toBe('stu_kunaishe')
+  })
+
+  it('hides a denied checklist', () => {
+    expect(
+      pickReleasedEcdChecklist(
+        [{ ...kunaishe, status: 'REJECTED' }],
+        'stu_kunaishe',
         'term-3',
       ),
     ).toBeNull()

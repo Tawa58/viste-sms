@@ -364,8 +364,19 @@ export function normalizeEcdStatus(status: string | undefined | null): EcdWorkfl
   return 'DRAFT'
 }
 
+/**
+ * A finished checklist is on the portal. Teachers mark it complete, which is
+ * stored as submitted (including the older completed value). Approved and
+ * held-for-review sheets stay visible too. A draft or a denied sheet does not.
+ */
 export function isEcdReleasedToPortal(status: string | undefined | null) {
-  return normalizeEcdStatus(status) === 'PUBLISHED'
+  const statusName = normalizeEcdStatus(status)
+  return (
+    statusName === 'SUBMITTED' ||
+    statusName === 'UNDER_REVIEW' ||
+    statusName === 'APPROVED' ||
+    statusName === 'PUBLISHED'
+  )
 }
 
 /**
@@ -395,15 +406,12 @@ export function isEcdPendingApproval(status: string | undefined | null) {
 export function ecdStatusLabel(status: string | undefined | null) {
   switch (normalizeEcdStatus(status)) {
     case 'SUBMITTED':
-      return 'Submitted'
     case 'UNDER_REVIEW':
-      return 'Under review'
     case 'APPROVED':
-      return 'Approved'
+    case 'PUBLISHED':
+      return 'On portal'
     case 'REJECTED':
       return 'Denied'
-    case 'PUBLISHED':
-      return 'Released'
     default:
       return 'Draft'
   }

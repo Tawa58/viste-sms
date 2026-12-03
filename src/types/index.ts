@@ -1406,7 +1406,7 @@ export interface StudentResultPeriod {
 
 export type EcdRatingMark = 'A' | 'D' | 'NY' | 'NA'
 export type EcdStage = 'ECD_A' | 'ECD_B'
-/** Legacy COMPLETED is treated as SUBMITTED (awaiting admin approval). */
+/** Legacy COMPLETED is treated as SUBMITTED. A submitted checklist is on the portal. */
 export type EcdChecklistStatus =
   | 'DRAFT'
   | 'COMPLETED'
