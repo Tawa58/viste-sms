@@ -153,6 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       hasPermission: (permission: string) => permissions.includes(permission),
       async login(email, password, remember = true) {
+        clearAuthTokenCache()
+        clearSchoolDataCache()
         try {
           await authService.login(email, password, remember)
           const { user: profile, permissions: perms } = await loadSession()

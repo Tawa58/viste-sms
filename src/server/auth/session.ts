@@ -282,11 +282,19 @@ export async function verifyBearerToken(
         deny: [...(overrides?.deny ?? []), ...(staffOverrides.deny ?? [])],
       }
     }
-    if (profile.role === 'STUDENT' && profile.studentId) {
-      const { assertStudentPortalActive } = await import(
+    if (profile.role === 'STUDENT') {
+      const { assertStudentPortalActive, canonicalPortalStudentId } = await import(
         '@/server/services/student-portal-service'
       )
-      await assertStudentPortalActive(profile.studentId)
+      const linked = await canonicalPortalStudentId(decoded.uid, email, profile.studentId)
+      if (linked) {
+        profile = {
+          ...profile,
+          studentId: linked.studentId,
+          name: linked.name || profile.name,
+        }
+      }
+      if (profile.studentId) await assertStudentPortalActive(profile.studentId)
     }
     const permissions = resolveEffectivePermissions(profile.role, overrides)
     onStage?.('PERMISSIONS RESOLVED')

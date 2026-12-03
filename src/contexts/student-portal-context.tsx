@@ -14,17 +14,26 @@ const StudentPortalContext = createContext<StudentPortalState | null>(null)
 /** Loads the signed-in student's portal once and shares it with the shell and every portal page. */
 export function StudentPortalProvider({
   enabled,
+  userId,
   children,
 }: {
   enabled: boolean
+  userId?: string
   children: ReactNode
 }) {
   const [data, setData] = useState<StudentPortalBundle | null>(null)
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
+  const [seenUserId, setSeenUserId] = useState(userId)
+  if (seenUserId !== userId) {
+    setSeenUserId(userId)
+    setData(null)
+    setError(null)
+    setLoading(Boolean(enabled && userId))
+  }
 
   const reload = useCallback(async () => {
-    if (!enabled) return
+    if (!enabled || !userId) return
     setLoading(true)
     setError(null)
     try {
@@ -34,16 +43,15 @@ export function StudentPortalProvider({
     } finally {
       setLoading(false)
     }
-  }, [enabled])
+  }, [enabled, userId])
 
   useEffect(() => {
-    if (!enabled) {
-      setData(null)
+    if (!enabled || !userId) {
       setLoading(false)
       return
     }
     void reload()
-  }, [enabled, reload])
+  }, [enabled, userId, reload])
 
   return (
     <StudentPortalContext.Provider value={{ data, loading, error, reload }}>

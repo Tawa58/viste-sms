@@ -329,7 +329,7 @@ export function AppShell() {
   }
 
   return (
-    <StudentPortalProvider enabled={isStudent}>
+    <StudentPortalProvider enabled={isStudent} userId={user?.id}>
     <div className="min-h-screen bg-background">
       <aside
         className={cn(

@@ -12,7 +12,6 @@ import { badRequest, forbidden, notFound } from '@/server/errors'
 import {
   getDoc,
   queryAllCollection,
-  queryCollection,
   setDoc,
 } from '@/server/repositories/firestore-repo'
 import type {
@@ -99,11 +98,11 @@ export async function listEcdChecklists(
   termId: string,
 ): Promise<EcdChecklist[]> {
   await assertCanViewClass(session, classId)
-  const rows = await queryCollection<EcdChecklist>('ecdChecklists', {
-    limit: 100,
+  const rows = await queryAllCollection<EcdChecklist>('ecdChecklists', {
+    max: 500,
     where: [{ field: 'classId', op: '==', value: classId }],
   })
-  return rows.filter((r) => r.termId === termId)
+  return rows.filter((r) => r.termId === termId && r.studentId)
 }
 
 export async function getEcdChecklist(
@@ -120,7 +119,14 @@ export async function getEcdChecklist(
   } else {
     requirePermission(session, 'results.read')
   }
-  const row = await getDoc<EcdChecklist>('ecdChecklists', checklistId(studentId, termId))
+  let row = await getDoc<EcdChecklist>('ecdChecklists', checklistId(studentId, termId))
+  if (!row || row.studentId !== studentId) {
+    const matches = await queryAllCollection<EcdChecklist>('ecdChecklists', {
+      max: 24,
+      where: [{ field: 'studentId', op: '==', value: studentId }],
+    })
+    row = matches.find((item) => item.termId === termId && item.studentId === studentId) ?? null
+  }
   if (!row) return null
   if (session.role === 'STUDENT' || session.role === 'PARENT') {
     return assertPortalMayViewChecklist(session, studentId, row)

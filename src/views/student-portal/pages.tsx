@@ -412,8 +412,9 @@ function ResultsBody({ data }: { data: StudentPortalBundle }) {
       <EcdResultsSheet
         sheet={ecdChecklist}
         learnerName={`${profile.firstName} ${profile.lastName}`.trim()}
+        studentNumber={profile.studentNumber}
         className={profile.className}
-        termName={term?.name}
+        termName={ecdChecklist.termId === term?.id ? term?.name : undefined}
       />
     )
   }

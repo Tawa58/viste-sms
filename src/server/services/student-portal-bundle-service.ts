@@ -2,7 +2,7 @@ import 'server-only'
 
 import { getAdminDb } from '@/lib/firebase/admin'
 import { educationLevelName } from '@/lib/education-levels'
-import { isEcdClass, isEcdEducationLevel, isEcdReleasedToPortal } from '@/lib/ecd-checklist'
+import { pickReleasedEcdChecklist } from '@/lib/ecd-checklist'
 import type { SessionContext } from '@/server/auth/session'
 import { getStudentOrThrow } from '@/server/authorization/isolation'
 import { forbidden } from '@/server/errors'
@@ -507,31 +507,35 @@ export async function getStudentPortalBundle(session: SessionContext): Promise<S
   })
 
   let ecdChecklist: EcdChecklist | null = null
-  if (term && (isEcdEducationLevel(levelId) || isEcdClass(klass ?? {}))) {
-    const row = await getOne<EcdChecklist>(
-      'ecdChecklists',
-      `ecdchk_${student.id}_${term.id}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
-    )
-    if (row && isEcdReleasedToPortal(row.status)) {
-      // ECD learners often have no subject assessments — still enforce fee clearance.
-      if (results.accessState === 'RESULTS_NOT_PUBLISHED') {
-        const policy = await getFeePolicy()
-        if (policy.blockResultsWhenFeesOutstanding) {
-          const cleared = await isFeeCleared(studentId)
-          results = {
-            ...results,
-            accessState: cleared ? 'RESULTS_AVAILABLE' : 'RESULTS_LOCKED_FEES',
-          }
-        } else {
-          results = { ...results, accessState: 'RESULTS_AVAILABLE' }
+  const checklistSnap = await getAdminDb()
+    .collection('ecdChecklists')
+    .where('studentId', '==', student.id)
+    .limit(24)
+    .get()
+  const checklistRows = checklistSnap.docs.map((doc) => {
+    const data = doc.data() as EcdChecklist
+    return { ...data, id: doc.id }
+  })
+  const releasedChecklist = pickReleasedEcdChecklist(checklistRows, student.id, term?.id)
+  if (releasedChecklist) {
+    // ECD learners often have no subject assessments — still enforce fee clearance.
+    if (results.accessState === 'RESULTS_NOT_PUBLISHED') {
+      const policy = await getFeePolicy()
+      if (policy.blockResultsWhenFeesOutstanding) {
+        const cleared = await isFeeCleared(studentId)
+        results = {
+          ...results,
+          accessState: cleared ? 'RESULTS_AVAILABLE' : 'RESULTS_LOCKED_FEES',
         }
+      } else {
+        results = { ...results, accessState: 'RESULTS_AVAILABLE' }
       }
-      if (
-        results.accessState !== 'RESULTS_LOCKED_FEES' &&
-        results.accessState !== 'ACCOUNT_RESTRICTED'
-      ) {
-        ecdChecklist = row
-      }
+    }
+    if (
+      results.accessState !== 'RESULTS_LOCKED_FEES' &&
+      results.accessState !== 'ACCOUNT_RESTRICTED'
+    ) {
+      ecdChecklist = releasedChecklist
     }
   }
 
