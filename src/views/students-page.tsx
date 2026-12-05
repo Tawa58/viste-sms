@@ -100,6 +100,9 @@ export function StudentsPage() {
   const [search, setSearch] = useState('')
   // Teachers must pick a class first — no school-wide "all" directory.
   const [classFilter, setClassFilter] = useState(isTeacher ? '' : 'all')
+  // Admins choose a class from the dropdown, then open the list with View.
+  const [appliedClassId, setAppliedClassId] = useState<string | null>(null)
+  const [rosterRequest, setRosterRequest] = useState(0)
   const [levelFilter, setLevelFilter] = useState('all')
   const [genderFilter, setGenderFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -177,8 +180,9 @@ export function StudentsPage() {
     if (loading) return
     let mounted = true
 
-    // Teachers: wait for a class selection before loading any roster.
-    if (isTeacher && !classFilter) {
+    // Teachers pick a class first. Admins open the list with View.
+    const rosterClassId = isTeacher ? classFilter : appliedClassId
+    if (!rosterClassId || (!isTeacher && rosterRequest === 0)) {
       setStudents([])
       setStudentsLoading(false)
       return () => {
@@ -187,10 +191,7 @@ export function StudentsPage() {
     }
 
     setStudentsLoading(true)
-    const opts =
-      isTeacher || (classFilter && classFilter !== 'all')
-        ? { classId: classFilter }
-        : undefined
+    const opts = rosterClassId !== 'all' ? { classId: rosterClassId } : undefined
 
     studentService
       .list(opts)
@@ -213,7 +214,7 @@ export function StudentsPage() {
     return () => {
       mounted = false
     }
-  }, [loading, isTeacher, classFilter, directoryReload])
+  }, [loading, isTeacher, classFilter, appliedClassId, rosterRequest, directoryReload])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
@@ -224,7 +225,8 @@ export function StudentsPage() {
         name.includes(q) ||
         s.studentNumber.toLowerCase().includes(q) ||
         s.admissionNumber.toLowerCase().includes(q)
-      const matchesClass = classFilter === 'all' || s.classId === classFilter
+      const activeClass = isTeacher ? classFilter : (appliedClassId ?? 'all')
+      const matchesClass = activeClass === 'all' || s.classId === activeClass
       const cls = classes.find((c) => c.id === s.classId)
       const levelId = s.educationLevelId || cls?.educationLevelId
       const matchesLevel = levelFilter === 'all' || levelId === levelFilter
@@ -255,6 +257,7 @@ export function StudentsPage() {
     classes,
     search,
     classFilter,
+    appliedClassId,
     levelFilter,
     genderFilter,
     statusFilter,
@@ -410,7 +413,7 @@ export function StudentsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Students"
-        description="Browse, register, and manage the school student directory."
+        description="Choose a class from the dropdown, then view that list."
         breadcrumbs={[{ label: 'Home', to: '/dashboard' }, { label: 'Students' }]}
         actions={
           canManage ? (
@@ -500,10 +503,32 @@ export function StudentsPage() {
                 </option>
               ))}
             </Select>
+            <Button
+              type="button"
+              className="col-span-2 h-11 xl:col-span-1"
+              onClick={() => {
+                setAppliedClassId(classFilter)
+                setRosterRequest((n) => n + 1)
+              }}
+            >
+              View
+            </Button>
           </div>
         </div>
 
-        {studentsLoading ? (
+        {appliedClassId === null ? (
+          <EmptyState
+            icon={Users}
+            title="Choose a class"
+            description="Open the class dropdown, pick a class, then click View. The student list opens after that."
+            actionLabel="View"
+            onAction={() => {
+              setAppliedClassId(classFilter)
+              setRosterRequest((n) => n + 1)
+            }}
+            className="m-6"
+          />
+        ) : studentsLoading ? (
           <TableSkeleton rows={6} message="Loading students…" />
         ) : filtered.length === 0 ? (
           <EmptyState
