@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useStudentPortal } from '@/contexts/student-portal-context'
-import { playCelebration, primeCelebrationAudio } from '@/lib/celebration-audio'
+import { celebrationIsPlaying, playCelebration, primeCelebrationAudio } from '@/lib/celebration-audio'
 import { studentPortalService } from '@/services/student-portal'
 
 const EMOJIS = ['👏', '🎉', '🎊', '🙌', '✨', '👏']
@@ -23,12 +23,15 @@ export function PromotionCelebration({
       return
     }
     function start() {
-      if (played.current) return
+      if (played.current || celebrationIsPlaying()) {
+        played.current = celebrationIsPlaying() || played.current
+        return
+      }
       primeCelebrationAudio()
-      const sound = playCelebration()
-      if (!sound.started) return
-      played.current = true
-      void sound.stop
+      playCelebration()
+      window.setTimeout(() => {
+        if (celebrationIsPlaying()) played.current = true
+      }, 250)
     }
     start()
     window.addEventListener('pointerdown', start)
