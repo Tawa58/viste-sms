@@ -33,6 +33,7 @@ import {
   ChartCard,
   ChartLegend,
   ChartTooltip,
+  GlowDot,
   chartAxisProps,
   chartGridProps,
 } from '@/components/shared/chart-chrome'
@@ -59,8 +60,8 @@ const emptyStats: DashboardStats = {
   pendingResults: 0,
 }
 
-const pieColors = ['#0d8a7f', '#134a66', '#c27803', '#66798c']
-const performanceColors = ['#134a66', '#0d8a7f', '#1d6b9a', '#c27803', '#66798c']
+const pieColors = ['#14b8a6', '#38bdf8', '#fb923c', '#a78bfa']
+const performanceColors = ['#0891b2', '#14b8a6', '#38bdf8', '#fb923c', '#a78bfa']
 
 const allQuickActions = [
   { label: 'Add student', to: '/students', icon: Plus },
@@ -307,25 +308,30 @@ export function DashboardPage() {
           title="Student Enrollment"
           description="Month-over-month headcount trend"
         >
-          <div className="h-44">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={enrollment} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <AreaChart data={enrollment} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="enrollmentFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#134a66" stopOpacity={0.35} />
-                    <stop offset="55%" stopColor="#0d8a7f" stopOpacity={0.12} />
-                    <stop offset="100%" stopColor="#0d8a7f" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.55} />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity={0.16} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="enrollmentStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#134a66" />
-                    <stop offset="100%" stopColor="#0d8a7f" />
+                    <stop offset="0%" stopColor="#0891b2" />
+                    <stop offset="100%" stopColor="#22d3ee" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="month" {...chartAxisProps} dy={4} />
-                <YAxis {...chartAxisProps} width={36} />
+                <XAxis dataKey="month" {...chartAxisProps} dy={6} />
+                <YAxis
+                  {...chartAxisProps}
+                  width={36}
+                  domain={[(min: number) => Math.max(0, Math.floor(min * 0.85)), (max: number) => Math.ceil(max * 1.08)]}
+                  allowDecimals={false}
+                />
                 <Tooltip
-                  cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
                   content={<ChartTooltip />}
                 />
                 <Area
@@ -335,7 +341,8 @@ export function DashboardPage() {
                   stroke="url(#enrollmentStroke)"
                   strokeWidth={2.5}
                   fill="url(#enrollmentFill)"
-                  activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#0d8a7f' }}
+                  dot={<GlowDot color="#0891b2" />}
+                  activeDot={<GlowDot color="#0891b2" />}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -355,21 +362,30 @@ export function DashboardPage() {
             />
           }
         >
-          <div className="relative h-44">
+          <div className="relative h-56">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
+                <defs>
+                  {pieColors.map((color, index) => (
+                    <linearGradient key={color} id={`attendance-${index}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={color} stopOpacity={0.95} />
+                      <stop offset="100%" stopColor={color} stopOpacity={0.28} />
+                    </linearGradient>
+                  ))}
+                </defs>
                 <Pie
                   data={attendance}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={48}
-                  outerRadius={68}
-                  paddingAngle={3}
-                  cornerRadius={6}
-                  stroke="transparent"
+                  innerRadius={52}
+                  outerRadius={74}
+                  paddingAngle={4}
+                  cornerRadius={8}
+                  stroke="var(--card)"
+                  strokeWidth={3}
                 >
                   {attendance.map((_, index) => (
-                    <Cell key={index} fill={pieColors[index % pieColors.length]} />
+                    <Cell key={index} fill={`url(#attendance-${index % pieColors.length})`} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -399,30 +415,40 @@ export function DashboardPage() {
             legend={
               <ChartLegend
                 items={[
-                  { label: 'Collected', color: '#0d8a7f' },
-                  { label: 'Outstanding', color: '#c27803' },
+                  { label: 'Collected', color: '#22d3ee' },
+                  { label: 'Outstanding', color: '#fb923c' },
                 ]}
               />
             }
           >
-            <div className="h-44">
+            <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={fees} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={6}>
+                <BarChart data={fees} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barGap={8}>
                   <defs>
                     <linearGradient id="feeCollected" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#14b8a6" />
-                      <stop offset="100%" stopColor="#0d8a7f" />
+                      <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.95} />
+                      <stop offset="55%" stopColor="#0891b2" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="feeOutstanding" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#f0b429" />
-                      <stop offset="100%" stopColor="#c27803" />
+                      <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95} />
+                      <stop offset="55%" stopColor="#fb923c" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid {...chartGridProps} />
-                  <XAxis dataKey="month" {...chartAxisProps} dy={4} />
-                  <YAxis {...chartAxisProps} width={40} />
+                  <XAxis dataKey="month" {...chartAxisProps} dy={6} />
+                  <YAxis
+                    {...chartAxisProps}
+                    width={40}
+                    tickFormatter={(value) =>
+                      Math.abs(Number(value)) >= 1000
+                        ? `${Math.round(Number(value) / 1000)}k`
+                        : String(value)
+                    }
+                  />
                   <Tooltip
-                    cursor={{ fill: 'color-mix(in oklab, var(--muted) 55%, transparent)' }}
+                    cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
                     content={
                       <ChartTooltip valueFormatter={(v) => formatCurrency(v)} />
                     }
@@ -431,15 +457,15 @@ export function DashboardPage() {
                     dataKey="collected"
                     name="Collected"
                     fill="url(#feeCollected)"
-                    radius={[8, 8, 4, 4]}
-                    maxBarSize={28}
+                    radius={[12, 12, 4, 4]}
+                    maxBarSize={22}
                   />
                   <Bar
                     dataKey="outstanding"
                     name="Outstanding"
                     fill="url(#feeOutstanding)"
-                    radius={[8, 8, 4, 4]}
-                    maxBarSize={28}
+                    radius={[12, 12, 4, 4]}
+                    maxBarSize={22}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -448,36 +474,25 @@ export function DashboardPage() {
         )}
 
         <ChartCard title="Academic Performance" description="Average scores by subject">
-          <div className="h-44">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={performance}
                 layout="vertical"
-                margin={{ top: 4, right: 16, left: 4, bottom: 0 }}
+                margin={{ top: 4, right: 18, left: 4, bottom: 0 }}
               >
                 <defs>
-                  {performance.map((_, index) => (
-                    <linearGradient
-                      key={index}
-                      id={`perf-${index}`}
-                      x1="0"
-                      y1="0"
-                      x2="1"
-                      y2="0"
-                    >
-                      <stop
-                        offset="0%"
-                        stopColor={performanceColors[index % performanceColors.length]}
-                        stopOpacity={0.75}
-                      />
-                      <stop
-                        offset="100%"
-                        stopColor={performanceColors[index % performanceColors.length]}
-                      />
-                    </linearGradient>
-                  ))}
+                  {performance.map((_, index) => {
+                    const color = performanceColors[index % performanceColors.length]
+                    return (
+                      <linearGradient key={index} id={`perf-${index}`} x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor={color} stopOpacity={0.08} />
+                        <stop offset="100%" stopColor={color} stopOpacity={0.92} />
+                      </linearGradient>
+                    )
+                  })}
                 </defs>
-                <CartesianGrid {...chartGridProps} horizontal={false} vertical />
+                <CartesianGrid {...chartGridProps} horizontal={false} />
                 <XAxis type="number" domain={[0, 100]} {...chartAxisProps} />
                 <YAxis
                   type="category"
@@ -486,10 +501,10 @@ export function DashboardPage() {
                   width={72}
                 />
                 <Tooltip
-                  cursor={{ fill: 'color-mix(in oklab, var(--muted) 55%, transparent)' }}
+                  cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
                   content={<ChartTooltip valueFormatter={(v) => `${v}%`} />}
                 />
-                <Bar dataKey="average" name="Average" radius={[0, 10, 10, 0]} maxBarSize={18}>
+                <Bar dataKey="average" name="Average" radius={[4, 12, 12, 4]} maxBarSize={16}>
                   {performance.map((_, index) => (
                     <Cell key={index} fill={`url(#perf-${index})`} />
                   ))}
