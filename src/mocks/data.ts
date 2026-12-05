@@ -681,6 +681,8 @@ export const auditLogs: AuditLog[] = [
 export const dashboardStats: DashboardStats = {
   totalStudents: students.filter((s) => s.status === 'ACTIVE').length,
   totalTeachers: staff.filter((s) => s.status === 'ACTIVE').length,
+  maleStudents: students.filter((s) => s.status === 'ACTIVE' && s.gender === 'Male').length,
+  femaleStudents: students.filter((s) => s.status === 'ACTIVE' && s.gender === 'Female').length,
   todayAttendancePct: 0,
   outstandingFees: invoices.reduce(
     (sum, i) => sum + Math.max(0, i.total - i.paid - (i.scholarshipAmount ?? 0)),

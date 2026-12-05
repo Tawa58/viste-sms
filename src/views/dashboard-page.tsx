@@ -38,7 +38,7 @@ import {
   chartGridProps,
 } from '@/components/shared/chart-chrome'
 import { DashboardSkeleton } from '@/components/shared/loading-state'
-import { StatCard } from '@/components/shared/stat-card'
+import { SchoolLogo } from '@/components/shared/school-logo'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { FadeIn } from '@/components/shared/page-transition'
 import { Button } from '@/components/ui/button'
@@ -55,13 +55,13 @@ import type { Announcement, DashboardStats, Payment } from '@/types'
 const emptyStats: DashboardStats = {
   totalStudents: 0,
   totalTeachers: 0,
+  maleStudents: 0,
+  femaleStudents: 0,
   todayAttendancePct: 0,
   outstandingFees: 0,
   feesCollected: 0,
   pendingResults: 0,
 }
-
-const pieColors = ['#14b8a6', '#38bdf8', '#fb923c', '#a78bfa']
 
 const allQuickActions = [
   { label: 'Add student', to: '/students', icon: Plus },
@@ -107,6 +107,34 @@ function FeedIcon({
   )
 }
 
+function SoftStat({
+  label,
+  value,
+  icon: Icon,
+  wash,
+  iconWash,
+}: {
+  label: string
+  value: string
+  icon: LucideIcon
+  wash: string
+  iconWash: string
+}) {
+  return (
+    <div className={cn('flex items-center justify-between rounded-2xl px-4 py-4', wash)}>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-300">{label}</p>
+        <p className="mt-1 truncate text-2xl font-semibold tracking-tight text-slate-800 dark:text-slate-50">
+          {value}
+        </p>
+      </div>
+      <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full', iconWash)}>
+        <Icon className="h-5 w-5" />
+      </span>
+    </div>
+  )
+}
+
 function FeedCard({
   title,
   icon,
@@ -141,7 +169,6 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [enrollment, setEnrollment] = useState<{ month: string; students: number }[]>([])
-  const [attendance, setAttendance] = useState<{ name: string; value: number }[]>([])
   const [fees, setFees] = useState<{ month: string; collected: number; outstanding: number }[]>([])
   const [levels, setLevels] = useState<AcademicLevelRow[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
@@ -154,10 +181,9 @@ export function DashboardPage() {
     let mounted = true
     ;(async () => {
       try {
-        const [s, e, a, f, levelsRows, pay, act, an] = await Promise.all([
+        const [s, e, f, levelsRows, pay, act, an] = await Promise.all([
           dashboardService.getStats(),
           dashboardService.getEnrollmentTrend(),
-          dashboardService.getAttendanceOverview(),
           dashboardService.getFeeCollection(),
           dashboardService.getAcademicLevels(),
           dashboardService.getRecentPayments(),
@@ -167,7 +193,6 @@ export function DashboardPage() {
         if (!mounted) return
         setStats(s)
         setEnrollment(e)
-        setAttendance(a)
         setFees(f)
         setLevels(levelsRows)
         setPayments(pay.slice(0, 2))
@@ -178,12 +203,6 @@ export function DashboardPage() {
         if (mounted) {
           setStats(emptyStats)
           setEnrollment([])
-          setAttendance([
-            { name: 'Present', value: 0 },
-            { name: 'Late', value: 0 },
-            { name: 'Absent', value: 0 },
-            { name: 'Excused', value: 0 },
-          ])
           setFees([])
           setLevels([])
           setPayments([])
@@ -217,73 +236,69 @@ export function DashboardPage() {
   const quickActions = allQuickActions.filter((action) =>
     role ? canAccessPath(role, action.to, permissions) : false,
   )
+  const maleStudents = stats.maleStudents || 0
+  const femaleStudents = stats.femaleStudents || 0
+  const genderKnown = maleStudents + femaleStudents > 0
 
   return (
     <div className="space-y-5">
       <FadeIn>
-        <div className="space-y-0.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">
-            Good day
-          </p>
-          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Welcome back, {user?.name?.split(' ')[0] ?? 'Admin'}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {isAdminView
-              ? 'Here’s today’s snapshot for Viste High School operations.'
-              : 'Here’s your classroom snapshot for today.'}
-          </p>
+        <div className="flex items-center gap-3">
+          <SchoolLogo size="lg" className="h-14 w-14 rounded-2xl shadow-sm" />
+          <div className="min-w-0">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+              Dashboard
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {isAdminView
+                ? `Welcome back, ${user?.name?.split(' ')[0] ?? 'Admin'}. Viste High School.`
+                : `Welcome back, ${user?.name?.split(' ')[0] ?? 'Teacher'}.`}
+            </p>
+          </div>
         </div>
       </FadeIn>
 
-      <div
-        className={cn(
-          'grid w-full grid-cols-2 gap-1.5',
-          isAdminView
-            ? 'max-w-xl sm:max-w-2xl sm:grid-cols-3 lg:max-w-3xl lg:grid-cols-6'
-            : 'max-w-lg sm:grid-cols-3',
-        )}
-      >
-        <StatCard compact label="Total Students" value={String(stats.totalStudents)} icon={Users} />
-        {canTeachers && (
-          <StatCard
-            compact
-            label="Total Teachers"
-            value={String(stats.totalTeachers)}
-            icon={GraduationCap}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <SoftStat
+          label="Students"
+          value={stats.totalStudents.toLocaleString()}
+          icon={GraduationCap}
+          wash="bg-[#efe8ff] dark:bg-violet-950/50"
+          iconWash="bg-white text-[#7c3aed] dark:bg-violet-900/80"
+        />
+        {canTeachers ? (
+          <SoftStat
+            label="Teachers"
+            value={stats.totalTeachers.toLocaleString()}
+            icon={Users}
+            wash="bg-[#e7f3ff] dark:bg-sky-950/50"
+            iconWash="bg-white text-[#2563eb] dark:bg-sky-900/80"
           />
-        )}
-        <StatCard
-          compact
-          label="Today's Attendance"
+        ) : null}
+        <SoftStat
+          label="Today's attendance"
           value={`${stats.todayAttendancePct}%`}
           icon={ClipboardCheck}
-          tone="accent"
+          wash="bg-[#fff1e6] dark:bg-orange-950/40"
+          iconWash="bg-white text-[#ea580c] dark:bg-orange-900/80"
         />
-        {canFees && (
-          <>
-            <StatCard
-              compact
-              label="Outstanding Fees"
-              value={formatCurrency(stats.outstandingFees)}
-              icon={Wallet}
-              tone="warning"
-            />
-            <StatCard
-              compact
-              label="Fees Collected"
-              value={formatCurrency(stats.feesCollected)}
-              icon={Banknote}
-              tone="success"
-            />
-          </>
+        {canFees ? (
+          <SoftStat
+            label="Fees collected"
+            value={formatCurrency(stats.feesCollected)}
+            icon={Banknote}
+            wash="bg-[#e8f8ee] dark:bg-emerald-950/40"
+            iconWash="bg-white text-[#059669] dark:bg-emerald-900/80"
+          />
+        ) : (
+          <SoftStat
+            label="Pending results"
+            value={String(stats.pendingResults)}
+            icon={FileWarning}
+            wash="bg-[#e8f8ee] dark:bg-emerald-950/40"
+            iconWash="bg-white text-[#059669] dark:bg-emerald-900/80"
+          />
         )}
-        <StatCard
-          compact
-          label="Pending Results"
-          value={String(stats.pendingResults)}
-          icon={FileWarning}
-        />
       </div>
 
       {quickActions.length > 0 && (
@@ -357,60 +372,54 @@ export function DashboardPage() {
         </ChartCard>
 
         <ChartCard
-          title="Attendance Overview"
-          description="Today’s distribution"
-          legend={
-            <ChartLegend
-              className="justify-end"
-              items={attendance.map((item, index) => ({
-                label: item.name,
-                color: pieColors[index % pieColors.length],
-              }))}
-            />
-          }
+          className="shadow-[0_22px_48px_-28px_rgba(91,33,182,0.65)]"
+          title="Students"
         >
           <div className="relative h-56">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <defs>
-                  {pieColors.map((color, index) => (
-                    <linearGradient key={color} id={`attendance-${index}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={color} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={color} stopOpacity={0.28} />
-                    </linearGradient>
-                  ))}
-                </defs>
                 <Pie
-                  data={attendance}
+                  data={
+                    genderKnown
+                      ? [
+                          { name: 'Male', value: maleStudents },
+                          { name: 'Female', value: femaleStudents },
+                        ]
+                      : [
+                          { name: 'Male', value: 1 },
+                          { name: 'Female', value: 1 },
+                        ]
+                  }
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={52}
-                  outerRadius={74}
+                  innerRadius={62}
+                  outerRadius={86}
+                  startAngle={90}
+                  endAngle={-270}
                   paddingAngle={4}
-                  cornerRadius={8}
-                  stroke="var(--card)"
-                  strokeWidth={3}
+                  cornerRadius={16}
+                  stroke="none"
                 >
-                  {attendance.map((_, index) => (
-                    <Cell key={index} fill={`url(#attendance-${index % pieColors.length})`} />
-                  ))}
+                  <Cell fill={genderKnown ? '#7c3aed' : '#ddd6fe'} />
+                  <Cell fill={genderKnown ? '#fb923c' : '#fed7aa'} />
                 </Pie>
-                <Tooltip
-                  content={
-                    <ChartTooltip valueFormatter={(v) => Number(v).toLocaleString()} />
-                  }
-                />
+                <Tooltip content={<ChartTooltip valueFormatter={(v) => `${v} learners`} />} />
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                Present
-              </p>
-              <p className="font-display text-2xl font-semibold tabular-nums tracking-tight">
-                {stats.todayAttendancePct}%
+              <p className="text-[11px] font-medium text-slate-400">Total</p>
+              <p className="font-display text-2xl font-semibold tabular-nums tracking-tight text-slate-800 dark:text-slate-50">
+                {stats.totalStudents.toLocaleString()}
               </p>
             </div>
           </div>
+          <ChartLegend
+            className="justify-center pb-1"
+            items={[
+              { label: 'Male', color: '#7c3aed' },
+              { label: 'Female', color: '#fb923c' },
+            ]}
+          />
         </ChartCard>
       </div>
 
