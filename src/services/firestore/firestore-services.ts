@@ -342,6 +342,10 @@ export const firestoreCatalogService = {
   async getAssessments() {
     return firestoreSchool.listAssessments()
   },
+  async getPreviousResults(studentId?: string) {
+    const { apiCatalogService } = await import('@/services/api/server-api-services')
+    return apiCatalogService.getPreviousResults(studentId)
+  },
   async getPendingAssessments() {
     const { apiCatalogService } = await import('@/services/api/server-api-services')
     return apiCatalogService.getPendingAssessments()

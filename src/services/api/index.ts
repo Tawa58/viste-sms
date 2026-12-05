@@ -804,6 +804,15 @@ const mockCatalogService = {
   },
   getExaminations: (): Promise<Examination[]> => mockRequest(examinations),
   getAssessments: (): Promise<Assessment[]> => mockRequest(assessments),
+  getPreviousResults: () =>
+    mockRequest({
+      studentId: 's1',
+      studentNumber: 'VHS-2025-001',
+      studentName: 'Learner',
+      currentClassName: 'Form 2 Eagle',
+      locked: false,
+      years: [],
+    }),
   getPendingAssessments: (): Promise<Assessment[]> =>
     mockRequest(
       assessments.filter((a) =>

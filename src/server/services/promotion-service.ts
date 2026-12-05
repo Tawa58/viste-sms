@@ -135,9 +135,12 @@ export async function promoteStudentsToNextClass(
       }
       const next: Student = {
         ...student,
+        studentNumber: student.studentNumber,
+        admissionNumber: student.admissionNumber,
         status: 'GRADUATED',
         lastPromotionYearId: plan.academicYearId,
       }
+      delete next.promotionWelcomeSeenYearId
       writes.push({ collection: 'classTransfers', id: transferId, data: { ...transfer } })
       writes.push({ collection: 'students', id: student.id, data: { ...next } })
       moves.push(move)
@@ -186,6 +189,8 @@ export async function promoteStudentsToNextClass(
     }
     const next: Student = {
       ...student,
+      studentNumber: student.studentNumber,
+      admissionNumber: student.admissionNumber,
       classId: toClassId,
       streamId: toStream.id,
       educationLevelId:
@@ -196,6 +201,7 @@ export async function promoteStudentsToNextClass(
       termId: toClass.termId || student.termId,
       lastPromotionYearId: plan.academicYearId,
     }
+    delete next.promotionWelcomeSeenYearId
     writes.push({ collection: 'classTransfers', id: transferId, data: { ...transfer } })
     writes.push({ collection: 'students', id: student.id, data: { ...next } })
     moves.push({

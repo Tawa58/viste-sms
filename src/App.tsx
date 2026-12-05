@@ -83,6 +83,10 @@ const AttendancePage = lazyPage(() => import('@/views/attendance-page'), 'Attend
 const ExaminationsPage = lazyPage(() => import('@/views/exams-results-page'), 'ExaminationsPage')
 const EcdChecklistPage = lazyPage(() => import('@/views/ecd-checklist-page'), 'EcdChecklistPage')
 const ResultsPage = lazyPage(() => import('@/views/exams-results-page'), 'ResultsPage')
+const PreviousResultsPage = lazyPage(
+  () => import('@/views/previous-results-page'),
+  'PreviousResultsPage',
+)
 const ApprovalsPage = lazyPage(() => import('@/views/exams-results-page'), 'ApprovalsPage')
 const FeesPage = lazyPage(() => import('@/views/fees-page'), 'FeesPage')
 const ParentsPage = lazyPage(() => import('@/views/fees-parents-page'), 'ParentsPage')
@@ -184,6 +188,7 @@ export default function App() {
                   <Route index element={<Navigate to="/dashboard" replace />} />
                   <Route path="profile" element={<MyProfilePage />} />
                   <Route path="results" element={<MyResultsPage />} />
+                  <Route path="previous-results" element={<PreviousResultsPage />} />
                   <Route path="attendance" element={<MyAttendancePage />} />
                   <Route path="timetable" element={<MyTimetablePage />} />
                   <Route path="subjects" element={<MySubjectsPage />} />
@@ -208,6 +213,7 @@ export default function App() {
                 <Route path="/examinations" element={<ExaminationsPage />} />
                 <Route path="/ecd-checklist" element={<EcdChecklistPage />} />
                 <Route path="/results" element={<ResultsPage />} />
+                <Route path="/previous-results" element={<PreviousResultsPage />} />
                 <Route path="/approvals" element={<ApprovalsPage />} />
                 <Route path="/fees" element={<FeesPage />} />
                 <Route path="/finance" element={<FinanceDashboardPage />} />

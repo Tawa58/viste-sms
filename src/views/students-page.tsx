@@ -56,6 +56,8 @@ import {
 import { catalogService, classService, studentService } from '@/services/api'
 import { cn, fullName } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
+import { PromotionCelebration } from '@/components/shared/promotion-celebration'
+import { primeCelebrationAudio } from '@/lib/celebration-audio'
 import { EDUCATION_LEVELS, educationLevelName } from '@/lib/education-levels'
 import { previewNextVhsNumber } from '@/lib/student-numbers'
 import type { YearPromotionPlan } from '@/lib/year-promotion'
@@ -117,6 +119,7 @@ export function StudentsPage() {
   const [saving, setSaving] = useState(false)
   const [portalOpen, setPortalOpen] = useState(false)
   const [promoteOpen, setPromoteOpen] = useState(false)
+  const [celebrateMove, setCelebrateMove] = useState(false)
   const [directoryReload, setDirectoryReload] = useState(0)
 
   useEffect(() => {
@@ -413,7 +416,7 @@ export function StudentsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Students"
-        description="Choose a class from the dropdown, then view that list."
+        description="Choose a class from the dropdown, then view that list. Moving up keeps each student number and the three end-of-term results from the class they leave."
         breadcrumbs={[{ label: 'Home', to: '/dashboard' }, { label: 'Students' }]}
         actions={
           canManage ? (
@@ -444,8 +447,10 @@ export function StudentsPage() {
           open={promoteOpen}
           onOpenChange={setPromoteOpen}
           onDone={() => setDirectoryReload((n) => n + 1)}
+          onCelebrated={() => setCelebrateMove(true)}
         />
       ) : null}
+      <PromotionCelebration open={celebrateMove} onClose={() => setCelebrateMove(false)} />
 
       <div className="overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-card to-card/80 shadow-card">
         <div className="space-y-4 border-b border-border/70 bg-muted/25 p-3 sm:p-5">
@@ -912,10 +917,12 @@ function PromoteYearDialog({
   open,
   onOpenChange,
   onDone,
+  onCelebrated,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onDone: () => void
+  onCelebrated: () => void
 }) {
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [running, setRunning] = useState(false)
@@ -966,6 +973,7 @@ function PromoteYearDialog({
 
   async function confirm() {
     if (!studentService.promoteYear) return
+    primeCelebrationAudio()
     setRunning(true)
     setError('')
     try {
@@ -977,10 +985,11 @@ function PromoteYearDialog({
       }
       notify.success(
         'Learners moved up',
-        `${result.promoted} moved to the next class. ${result.graduated} finished the final class. Previous results stay on each profile.`,
+        `${result.promoted} moved to the next form or grade. Student numbers stay the same.`,
       )
       onOpenChange(false)
       onDone()
+      onCelebrated()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not move the learners.')
     } finally {
@@ -996,10 +1005,10 @@ function PromoteYearDialog({
         <DialogHeader>
           <DialogTitle>Move everyone to the next class</DialogTitle>
           <DialogDescription>
-            A school administrator confirms this for the whole school. Form 1 Eagle becomes Form 2
-            Eagle, and the same step is applied to every other class. Each learner keeps their
-            profile, marks, and ECD results from the class they leave. This does not bill fees
-            again.
+            A school administrator moves every learner to the next form or grade. Form 1 Eagle
+            becomes Form 2 Eagle. The student number does not change. End-of-term results from the
+            class they leave stay available for Term 1, Term 2, and Term 3 of each year. Daily and
+            monthly marks are not part of that history. This does not bill fees again.
           </DialogDescription>
         </DialogHeader>
         {loadingPreview ? (

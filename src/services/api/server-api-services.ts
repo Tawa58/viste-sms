@@ -634,6 +634,12 @@ export const apiCatalogService = {
     }),
   getExaminations: async (): Promise<Examination[]> => [],
   getAssessments: () => apiFetch<Assessment[]>('/api/v1/results?kind=assessments'),
+  getPreviousResults: (studentId?: string) =>
+    apiFetch<import('@/lib/previous-term-results').PreviousResultsView>(
+      studentId
+        ? `/api/v1/results/previous?studentId=${encodeURIComponent(studentId)}`
+        : '/api/v1/results/previous',
+    ),
   getPendingAssessments: () =>
     apiFetch<Assessment[]>('/api/v1/results?kind=pending', { skipCache: true }),
   getAssessment: (id: string) =>
