@@ -34,7 +34,7 @@ import {
 import { StudentNotificationsBell } from '@/components/student-portal/student-notifications'
 import { useAuth } from '@/contexts/auth-context'
 import { StudentPortalProvider } from '@/contexts/student-portal-context'
-import { StudentPromotionWelcome } from '@/components/shared/promotion-celebration'
+import { StaffYearWelcome, StudentPromotionWelcome } from '@/components/shared/promotion-celebration'
 import { getMainNavForRole, getNavGroupsForRole, type NavGroup } from '@/lib/navigation'
 import { canAccessPath } from '@/lib/roles'
 import { catalogService } from '@/services/api'
@@ -332,6 +332,7 @@ export function AppShell() {
   return (
     <StudentPortalProvider enabled={isStudent} userId={user?.id}>
     <StudentPromotionWelcome />
+    <StaffYearWelcome />
     <div className="min-h-screen bg-background">
       <aside
         className={cn(

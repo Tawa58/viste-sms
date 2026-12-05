@@ -1,17 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/auth-context'
 import { useStudentPortal } from '@/contexts/student-portal-context'
 import { celebrationIsPlaying, playCelebration, primeCelebrationAudio } from '@/lib/celebration-audio'
+import {
+  celebrationAudience,
+  celebrationCopy,
+  type CelebrationAudience,
+} from '@/lib/celebration-copy'
 import { studentPortalService } from '@/services/student-portal'
+import { yearWelcomeService, type StaffYearWelcome as StaffYearWelcomeNotice } from '@/services/year-welcome'
 
 const EMOJIS = ['👏', '🎉', '🎊', '🙌', '✨', '👏']
 
 export function PromotionCelebration({
   open,
+  audience,
   className,
   onClose,
 }: {
   open: boolean
+  audience: CelebrationAudience
   className?: string
   onClose: () => void
 }) {
@@ -41,6 +50,7 @@ export function PromotionCelebration({
   }, [open])
 
   if (!open) return null
+  const copy = celebrationCopy(audience, className)
 
   const pieces = Array.from({ length: 28 }, (_, index) => ({
     id: index,
@@ -79,11 +89,9 @@ export function PromotionCelebration({
         <p className="text-4xl" aria-hidden>
           👏 🎉 👏
         </p>
-        <h2 className="mt-3 font-display text-3xl font-semibold">Welcome to a new year</h2>
-        <p className="mt-3 text-base text-muted-foreground">
-          Perform your best in your new class{className ? `, ${className}` : ''}.
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">Your student number stays the same.</p>
+        <h2 className="mt-3 font-display text-3xl font-semibold">{copy.title}</h2>
+        <p className="mt-3 text-base text-muted-foreground">{copy.body}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{copy.note}</p>
         <Button className="mt-6" onClick={onClose}>
           Continue
         </Button>
@@ -106,12 +114,43 @@ export function StudentPromotionWelcome() {
   return (
     <PromotionCelebration
       open={open}
+      audience="student"
       className={welcome.className}
       onClose={() => {
         setOpen(false)
         void studentPortalService.acknowledgePromotion().finally(() => {
           void reload()
         })
+      }}
+    />
+  )
+}
+
+/** First sign-in for an administrator or teacher after the school moves up a year. */
+export function StaffYearWelcome() {
+  const { user } = useAuth()
+  const audience = celebrationAudience(user?.role)
+  const [welcome, setWelcome] = useState<StaffYearWelcomeNotice | null>(null)
+
+  useEffect(() => {
+    if (audience !== 'admin' && audience !== 'teacher') return
+    let cancelled = false
+    void yearWelcomeService.get().then((row) => {
+      if (!cancelled) setWelcome(row)
+    }).catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [audience, user?.id])
+
+  if (!welcome || (audience !== 'admin' && audience !== 'teacher')) return null
+  return (
+    <PromotionCelebration
+      open
+      audience={audience}
+      onClose={() => {
+        setWelcome(null)
+        void yearWelcomeService.acknowledge()
       }}
     />
   )
