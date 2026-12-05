@@ -1,3 +1,4 @@
+import { summarizeAcademicPerformance } from '@/lib/academic-performance'
 import type { DashboardStats, Payment, Staff, Student } from '@/types'
 import { invoiceBalance } from '@/lib/fees'
 import { firestoreSchool } from './school-repository'
@@ -25,7 +26,7 @@ function lastMonths(count: number): string[] {
 export async function buildLiveDashboard() {
   await firestoreSchool.ensureSchoolCatalog()
 
-  const [students, staff, attendance, invoices, payments, marks, assessments, subjects] =
+  const [students, staff, attendance, invoices, payments, marks, assessments, subjects, classes, terms, years] =
     await Promise.all([
       firestoreSchool.listStudents(),
       firestoreSchool.listStaff(),
@@ -35,6 +36,9 @@ export async function buildLiveDashboard() {
       firestoreSchool.listMarks(),
       firestoreSchool.listAssessments(),
       firestoreSchool.listSubjects(),
+      firestoreSchool.listClasses(),
+      firestoreSchool.listTerms(),
+      firestoreSchool.listYears(),
     ])
 
   const activeStudents = students.filter((s) => s.status === 'ACTIVE')
@@ -131,6 +135,14 @@ export async function buildLiveDashboard() {
     subject: subjects.find((s) => s.id === subjectId)?.name ?? subjectId,
     average: n ? Math.round(sum / n) : 0,
   }))
+  const academicLevels = summarizeAcademicPerformance({
+    marks,
+    assessments,
+    classes,
+    students,
+    terms,
+    years,
+  })
 
   const recentPayments: Payment[] = [...payments]
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
@@ -144,6 +156,7 @@ export async function buildLiveDashboard() {
     attendanceOverview,
     feeCollection,
     performance,
+    academicLevels,
     recentPayments,
     recentActivities,
   }

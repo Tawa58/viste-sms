@@ -44,6 +44,7 @@ import { FadeIn } from '@/components/shared/page-transition'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
+import type { AcademicLevelRow } from '@/lib/academic-performance'
 import { catalogService, dashboardService, USE_SERVER_API } from '@/services/api'
 import { USE_MOCK_API } from '@/services/api/client'
 import { notify } from '@/lib/notify'
@@ -61,7 +62,6 @@ const emptyStats: DashboardStats = {
 }
 
 const pieColors = ['#14b8a6', '#38bdf8', '#fb923c', '#a78bfa']
-const performanceColors = ['#0891b2', '#14b8a6', '#38bdf8', '#fb923c', '#a78bfa']
 
 const allQuickActions = [
   { label: 'Add student', to: '/students', icon: Plus },
@@ -143,7 +143,7 @@ export function DashboardPage() {
   const [enrollment, setEnrollment] = useState<{ month: string; students: number }[]>([])
   const [attendance, setAttendance] = useState<{ name: string; value: number }[]>([])
   const [fees, setFees] = useState<{ month: string; collected: number; outstanding: number }[]>([])
-  const [performance, setPerformance] = useState<{ subject: string; average: number }[]>([])
+  const [levels, setLevels] = useState<AcademicLevelRow[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
   const [activities, setActivities] = useState<
     { id: string; title: string; detail: string; at: string }[]
@@ -154,12 +154,12 @@ export function DashboardPage() {
     let mounted = true
     ;(async () => {
       try {
-        const [s, e, a, f, p, pay, act, an] = await Promise.all([
+        const [s, e, a, f, levelsRows, pay, act, an] = await Promise.all([
           dashboardService.getStats(),
           dashboardService.getEnrollmentTrend(),
           dashboardService.getAttendanceOverview(),
           dashboardService.getFeeCollection(),
-          dashboardService.getPerformance(),
+          dashboardService.getAcademicLevels(),
           dashboardService.getRecentPayments(),
           dashboardService.getRecentActivities(),
           catalogService.getAnnouncements(),
@@ -169,7 +169,7 @@ export function DashboardPage() {
         setEnrollment(e)
         setAttendance(a)
         setFees(f)
-        setPerformance(p)
+        setLevels(levelsRows)
         setPayments(pay.slice(0, 2))
         setActivities(act.slice(0, 3))
         setAnnouncements(an.filter((x) => x.status === 'PUBLISHED').slice(0, 2))
@@ -185,7 +185,7 @@ export function DashboardPage() {
             { name: 'Excused', value: 0 },
           ])
           setFees([])
-          setPerformance([])
+          setLevels([])
           setPayments([])
           setActivities([])
           setAnnouncements([])
@@ -305,48 +305,55 @@ export function DashboardPage() {
       <div className="grid gap-3 xl:grid-cols-3">
         <ChartCard
           className="xl:col-span-2"
-          title="Student Enrollment"
-          description="Month-over-month headcount trend"
+          title="Academic performance"
+          description="Primary, high school, and A-Level. Each learner is counted once from the latest released term."
+          legend={
+            <ChartLegend
+              className="justify-end"
+              items={[
+                { label: 'Credit', color: '#14b8a6' },
+                { label: 'Pass', color: '#38bdf8' },
+                { label: 'Fail', color: '#fb7185' },
+              ]}
+            />
+          }
         >
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={enrollment} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
+              <BarChart data={levels} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barGap={6}>
                 <defs>
-                  <linearGradient id="enrollmentFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.55} />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity={0.16} />
+                  <linearGradient id="levelCredit" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.95} />
+                    <stop offset="70%" stopColor="#14b8a6" stopOpacity={0.2} />
                     <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                   </linearGradient>
-                  <linearGradient id="enrollmentStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#0891b2" />
-                    <stop offset="100%" stopColor="#22d3ee" />
+                  <linearGradient id="levelPass" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.95} />
+                    <stop offset="70%" stopColor="#38bdf8" stopOpacity={0.2} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="levelFail" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fb7185" stopOpacity={0.95} />
+                    <stop offset="70%" stopColor="#fb7185" stopOpacity={0.2} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="month" {...chartAxisProps} dy={6} />
-                <YAxis
-                  {...chartAxisProps}
-                  width={36}
-                  domain={[(min: number) => Math.max(0, Math.floor(min * 0.85)), (max: number) => Math.ceil(max * 1.08)]}
-                  allowDecimals={false}
-                />
+                <XAxis dataKey="level" {...chartAxisProps} dy={6} />
+                <YAxis {...chartAxisProps} width={32} allowDecimals={false} />
                 <Tooltip
-                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
-                  content={<ChartTooltip />}
+                  cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
+                  content={<ChartTooltip valueFormatter={(v) => `${v} learners`} />}
                 />
-                <Area
-                  type="monotone"
-                  dataKey="students"
-                  name="Students"
-                  stroke="url(#enrollmentStroke)"
-                  strokeWidth={2.5}
-                  fill="url(#enrollmentFill)"
-                  dot={<GlowDot color="#0891b2" />}
-                  activeDot={<GlowDot color="#0891b2" />}
-                />
-              </AreaChart>
+                <Bar dataKey="credit" name="Credit" fill="url(#levelCredit)" radius={[12, 12, 4, 4]} maxBarSize={28} />
+                <Bar dataKey="pass" name="Pass" fill="url(#levelPass)" radius={[12, 12, 4, 4]} maxBarSize={28} />
+                <Bar dataKey="fail" name="Fail" fill="url(#levelFail)" radius={[12, 12, 4, 4]} maxBarSize={28} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
+          <p className="px-2 pb-1 text-[11px] leading-relaxed text-muted-foreground">
+            Credit is a strong pass: A–C, or units 7–9. Pass is D–E, or units 4–6. Fail is U, F, O, or units 1–3.
+          </p>
         </ChartCard>
 
         <ChartCard
@@ -473,43 +480,44 @@ export function DashboardPage() {
           </ChartCard>
         )}
 
-        <ChartCard title="Academic Performance" description="Average scores by subject">
+        <ChartCard title="Student enrollment" description="Month-over-month headcount">
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={performance}
-                layout="vertical"
-                margin={{ top: 4, right: 18, left: 4, bottom: 0 }}
-              >
+              <AreaChart data={enrollment} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
                 <defs>
-                  {performance.map((_, index) => {
-                    const color = performanceColors[index % performanceColors.length]
-                    return (
-                      <linearGradient key={index} id={`perf-${index}`} x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor={color} stopOpacity={0.08} />
-                        <stop offset="100%" stopColor={color} stopOpacity={0.92} />
-                      </linearGradient>
-                    )
-                  })}
+                  <linearGradient id="enrollmentFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.55} />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity={0.16} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="enrollmentStroke" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#0891b2" />
+                    <stop offset="100%" stopColor="#22d3ee" />
+                  </linearGradient>
                 </defs>
-                <CartesianGrid {...chartGridProps} horizontal={false} />
-                <XAxis type="number" domain={[0, 100]} {...chartAxisProps} />
+                <CartesianGrid {...chartGridProps} />
+                <XAxis dataKey="month" {...chartAxisProps} dy={6} />
                 <YAxis
-                  type="category"
-                  dataKey="subject"
                   {...chartAxisProps}
-                  width={72}
+                  width={36}
+                  domain={[(min: number) => Math.max(0, Math.floor(min * 0.85)), (max: number) => Math.ceil(max * 1.08)]}
+                  allowDecimals={false}
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
-                  content={<ChartTooltip valueFormatter={(v) => `${v}%`} />}
+                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
+                  content={<ChartTooltip />}
                 />
-                <Bar dataKey="average" name="Average" radius={[4, 12, 12, 4]} maxBarSize={16}>
-                  {performance.map((_, index) => (
-                    <Cell key={index} fill={`url(#perf-${index})`} />
-                  ))}
-                </Bar>
-              </BarChart>
+                <Area
+                  type="monotone"
+                  dataKey="students"
+                  name="Students"
+                  stroke="url(#enrollmentStroke)"
+                  strokeWidth={2.5}
+                  fill="url(#enrollmentFill)"
+                  dot={<GlowDot color="#0891b2" />}
+                  activeDot={<GlowDot color="#0891b2" />}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>

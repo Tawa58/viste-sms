@@ -21,6 +21,7 @@ import type {
   Subject,
   AttendanceRecord,
   Assessment,
+  Term,
 } from '@/types'
 
 function db(): Firestore {
@@ -160,6 +161,7 @@ export const firestoreSchool = {
   listClasses: () => listCollection<SchoolClass>('classes'),
   listStreams: () => listCollection<Stream>('streams'),
   listSubjects: () => listCollection<Subject>('subjects'),
+  listTerms: () => listCollection<Term>('terms'),
   listYears: () =>
     listCollection<{
       id: string

@@ -504,6 +504,13 @@ class MockDashboardService implements DashboardService {
   getPerformance() {
     return mockRequest(performanceSeries)
   }
+  getAcademicLevels() {
+    return mockRequest([
+      { level: 'Primary' as const, credit: 18, pass: 11, fail: 4 },
+      { level: 'High school' as const, credit: 22, pass: 16, fail: 7 },
+      { level: 'A-Level' as const, credit: 9, pass: 8, fail: 3 },
+    ])
+  }
   getRecentPayments() {
     return mockRequest([...payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 5))
   }

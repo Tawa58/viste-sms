@@ -75,6 +75,9 @@ class FirestoreDashboardService implements DashboardService {
   async getPerformance() {
     return (await buildLiveDashboard()).performance
   }
+  async getAcademicLevels() {
+    return (await buildLiveDashboard()).academicLevels
+  }
   async getRecentPayments() {
     return (await buildLiveDashboard()).recentPayments
   }

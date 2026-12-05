@@ -83,6 +83,7 @@ export interface DashboardService {
   getAttendanceOverview(): Promise<{ name: string; value: number }[]>
   getFeeCollection(): Promise<{ month: string; collected: number; outstanding: number }[]>
   getPerformance(): Promise<{ subject: string; average: number }[]>
+  getAcademicLevels(): Promise<import('@/lib/academic-performance').AcademicLevelRow[]>
   getRecentPayments(): Promise<Payment[]>
   getRecentActivities(): Promise<{ id: string; title: string; detail: string; at: string }[]>
 }
