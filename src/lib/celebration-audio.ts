@@ -21,8 +21,8 @@ export function primeCelebrationAudio() {
   void ctx.resume()
 }
 
-function clap(ctx: AudioContext, time: number) {
-  const length = Math.floor(ctx.sampleRate * 0.07)
+function clap(ctx: AudioContext, destination: AudioNode, time: number) {
+  const length = Math.floor(ctx.sampleRate * 0.06)
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < length; i += 1) {
@@ -34,54 +34,97 @@ function clap(ctx: AudioContext, time: number) {
   filter.type = 'highpass'
   filter.frequency.value = 900
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.45, time)
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.07)
+  gain.gain.setValueAtTime(0.18, time)
+  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06)
   source.connect(filter)
   filter.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(destination)
   source.start(time)
-  source.stop(time + 0.08)
+  source.stop(time + 0.07)
 }
 
-function ululate(ctx: AudioContext, start: number, duration = 3) {
+/**
+ * A loud, long tongue ululation: fast li-li-li on a high voice.
+ * Several of these together fill the room.
+ */
+function ululate(
+  ctx: AudioContext,
+  destination: AudioNode,
+  start: number,
+  duration: number,
+  baseFreq: number,
+  rateHz: number,
+  peak: number,
+) {
   const osc = ctx.createOscillator()
+  const bright = ctx.createOscillator()
   const filter = ctx.createBiquadFilter()
   const gain = ctx.createGain()
-  osc.type = 'triangle'
+  osc.type = 'sawtooth'
+  bright.type = 'triangle'
   filter.type = 'bandpass'
-  filter.frequency.value = 1200
-  filter.Q.value = 3
+  filter.Q.value = 5
+  filter.frequency.setValueAtTime(baseFreq * 2, start)
   osc.connect(filter)
+  bright.connect(filter)
   filter.connect(gain)
-  gain.connect(ctx.destination)
-  const step = 0.09
+  gain.connect(destination)
+
+  const step = 1 / rateHz
   const steps = Math.floor(duration / step)
   for (let i = 0; i < steps; i += 1) {
     const time = start + i * step
-    osc.frequency.setValueAtTime(i % 2 === 0 ? 920 : 640, time)
-    gain.gain.setValueAtTime(0.0001, time)
-    gain.gain.exponentialRampToValueAtTime(0.07, time + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + step - 0.01)
+    const high = i % 2 === 0
+    const freq = high ? baseFreq * 1.55 : baseFreq
+    osc.frequency.setValueAtTime(freq, time)
+    bright.frequency.setValueAtTime(freq * 2, time)
+    filter.frequency.setValueAtTime(high ? freq * 1.8 : freq * 1.2, time)
+    gain.gain.setValueAtTime(peak * 0.22, time)
+    gain.gain.linearRampToValueAtTime(peak, time + step * 0.28)
+    gain.gain.linearRampToValueAtTime(peak * 0.28, time + step - 0.004)
   }
+
   osc.start(start)
+  bright.start(start)
   osc.stop(start + duration + 0.05)
+  bright.stop(start + duration + 0.05)
   return () => {
     try {
       osc.stop()
+      bright.stop()
     } catch {
       /* already stopped */
     }
   }
 }
 
-/** Clapping and a short ululation. Returns false when the browser is still blocking sound. */
+/** A huge ululation, with a few claps underneath. */
 export function playCelebration(): { started: boolean; stop: () => void } {
   const ctx = audioContext()
   if (!ctx || ctx.state !== 'running') return { started: false, stop: () => {} }
+
+  const master = ctx.createGain()
+  const compressor = ctx.createDynamicsCompressor()
+  compressor.threshold.value = -10
+  compressor.knee.value = 8
+  compressor.ratio.value = 6
+  compressor.attack.value = 0.003
+  compressor.release.value = 0.2
+  master.gain.setValueAtTime(0.95, ctx.currentTime)
+  master.connect(compressor)
+  compressor.connect(ctx.destination)
+
   const now = ctx.currentTime + 0.02
-  ;[0, 0.16, 0.3, 0.62, 0.78, 1.2, 1.36, 1.9, 2.08, 2.5].forEach((offset) => {
-    clap(ctx, now + offset)
-  })
-  const stopUlulation = ululate(ctx, now + 0.15)
-  return { started: true, stop: stopUlulation }
+  const stops = [
+    ululate(ctx, master, now, 8, 780, 14, 0.62),
+    ululate(ctx, master, now + 0.35, 7.4, 1040, 15, 0.48),
+    ululate(ctx, master, now + 0.7, 7, 620, 12, 0.42),
+    ululate(ctx, master, now + 2.2, 5.5, 1280, 16, 0.4),
+  ]
+  ;[0.05, 0.22, 0.4, 3.1, 3.28].forEach((offset) => clap(ctx, master, now + offset))
+
+  return {
+    started: true,
+    stop: () => stops.forEach((stop) => stop()),
+  }
 }
