@@ -1,4 +1,4 @@
-const CLIP = '/sounds/ululation.mp3'
+const CLIP = '/sounds/applause.mp3'
 
 let clip: HTMLAudioElement | null = null
 
@@ -19,7 +19,7 @@ export function primeCelebrationAudio() {
   audio.load()
 }
 
-/** A recorded human ululation. */
+/** Recorded concert-hall applause. */
 export function playCelebration(): { started: boolean; stop: () => void } {
   const audio = recording()
   if (!audio) return { started: false, stop: () => {} }

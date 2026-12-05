@@ -57,6 +57,7 @@ import { catalogService, classService, studentService } from '@/services/api'
 import { cn, fullName } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { PromotionCelebration } from '@/components/shared/promotion-celebration'
+import { yearWelcomeService } from '@/services/year-welcome'
 import { playCelebration, primeCelebrationAudio } from '@/lib/celebration-audio'
 import { EDUCATION_LEVELS, educationLevelName } from '@/lib/education-levels'
 import { previewNextVhsNumber } from '@/lib/student-numbers'
@@ -469,8 +470,13 @@ export function StudentsPage() {
       ) : null}
       <PromotionCelebration
         open={celebrateMove}
+        audience="admin"
         className={celebrateClass}
-        onClose={() => setCelebrateMove(false)}
+        onClose={() => {
+          const preview = Boolean(celebrateClass)
+          setCelebrateMove(false)
+          if (!preview) void yearWelcomeService.acknowledge()
+        }}
       />
 
       <div className="overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-card to-card/80 shadow-card">
