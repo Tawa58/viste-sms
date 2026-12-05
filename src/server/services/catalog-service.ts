@@ -117,12 +117,20 @@ export async function getDashboardBundle(session: SessionContext): Promise<Dashb
       ),
     ).then((snaps) => snaps.reduce((sum, snap) => sum + snap.data().count, 0))
 
-  const [accessibleStudents, studentCountSnap, teacherCount, invoices, payments, pendingResults, todayPct] =
+  const [accessibleStudents, studentCountSnap, genderSnap, teacherCount, invoices, payments, pendingResults, todayPct] =
     await Promise.all([
       scopedRole ? listAccessibleStudents(session) : Promise.resolve(null),
       scopedRole
         ? Promise.resolve(null)
         : db.collection('students').where('status', '==', 'ACTIVE').count().get(),
+      scopedRole
+        ? Promise.resolve(null)
+        : db
+            .collection('students')
+            .where('status', '==', 'ACTIVE')
+            .select('gender')
+            .get()
+            .catch(() => null),
       db
         .collection('staff')
         .where('status', '==', 'ACTIVE')
@@ -136,21 +144,34 @@ export async function getDashboardBundle(session: SessionContext): Promise<Dashb
     ])
 
   let studentHeadcount: number
+  let maleStudents = 0
+  let femaleStudents = 0
   let scopedInvoices = invoices
   let scopedPayments = payments
 
+  const countGender = (gender: string | undefined) => {
+    const value = (gender || '').toLowerCase()
+    if (value.startsWith('f')) femaleStudents += 1
+    else if (value.startsWith('m')) maleStudents += 1
+  }
+
   if (accessibleStudents) {
-    studentHeadcount = accessibleStudents.filter((s) => s.status === 'ACTIVE').length
+    const active = accessibleStudents.filter((s) => s.status === 'ACTIVE')
+    studentHeadcount = active.length
+    for (const student of active) countGender(student.gender)
     const studentIds = new Set(accessibleStudents.map((s) => s.id))
     scopedInvoices = invoices.filter((i) => studentIds.has(i.studentId))
     scopedPayments = payments.filter((p) => studentIds.has(p.studentId))
   } else {
     studentHeadcount = studentCountSnap?.data().count ?? 0
+    genderSnap?.forEach((doc) => countGender(String(doc.get('gender') || '')))
   }
 
   const stats: DashboardStats = {
     totalStudents: studentHeadcount,
     totalTeachers: teacherCount,
+    maleStudents,
+    femaleStudents,
     todayAttendancePct: todayPct,
     outstandingFees: scopedInvoices.reduce((sum, invoice) => sum + invoiceBalance(invoice), 0),
     feesCollected: scopedPayments

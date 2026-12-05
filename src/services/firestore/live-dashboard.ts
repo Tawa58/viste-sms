@@ -61,6 +61,8 @@ export async function buildLiveDashboard() {
   const stats: DashboardStats = {
     totalStudents: activeStudents.length,
     totalTeachers: activeTeachers.length,
+    maleStudents: activeStudents.filter((s) => (s.gender || '').toLowerCase().startsWith('m')).length,
+    femaleStudents: activeStudents.filter((s) => (s.gender || '').toLowerCase().startsWith('f')).length,
     todayAttendancePct,
     outstandingFees,
     feesCollected,

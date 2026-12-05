@@ -1146,6 +1146,10 @@ export interface AuditLog {
 export interface DashboardStats {
   totalStudents: number
   totalTeachers: number
+  /** Active learners recorded as male. */
+  maleStudents: number
+  /** Active learners recorded as female. */
+  femaleStudents: number
   todayAttendancePct: number
   outstandingFees: number
   feesCollected: number
