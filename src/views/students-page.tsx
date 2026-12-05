@@ -57,7 +57,7 @@ import { catalogService, classService, studentService } from '@/services/api'
 import { cn, fullName } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { PromotionCelebration } from '@/components/shared/promotion-celebration'
-import { primeCelebrationAudio } from '@/lib/celebration-audio'
+import { playCelebration, primeCelebrationAudio } from '@/lib/celebration-audio'
 import { EDUCATION_LEVELS, educationLevelName } from '@/lib/education-levels'
 import { previewNextVhsNumber } from '@/lib/student-numbers'
 import type { YearPromotionPlan } from '@/lib/year-promotion'
@@ -427,6 +427,7 @@ export function StudentsPage() {
                   variant="outline"
                   onClick={() => {
                     primeCelebrationAudio()
+                    playCelebration()
                     setCelebrateClass('Form 2 Eagle')
                     setCelebrateMove(true)
                   }}
@@ -994,11 +995,13 @@ function PromoteYearDialog({
   async function confirm() {
     if (!studentService.promoteYear) return
     primeCelebrationAudio()
+    const welcomeSound = playCelebration()
     setRunning(true)
     setError('')
     try {
       const result = await studentService.promoteYear({ dryRun: false })
       if (result.promoted + result.graduated === 0) {
+        welcomeSound.stop()
         setPreview(result)
         setError('No learners were moved. Check the classes that need attention, then try again.')
         return
@@ -1011,6 +1014,7 @@ function PromoteYearDialog({
       onDone()
       onCelebrated()
     } catch (err) {
+      welcomeSound.stop()
       setError(err instanceof Error ? err.message : 'Could not move the learners.')
     } finally {
       setRunning(false)
