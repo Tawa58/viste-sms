@@ -41,7 +41,7 @@ async function loadPlan(session: SessionContext): Promise<{
   classes: SchoolClass[]
   streams: Stream[]
 }> {
-  requirePermission(session, 'students.transfer')
+  requirePermission(session, 'settings.manage')
   const [calendar, students, classes, streams] = await Promise.all([
     ensureCurrentAcademicCalendar(),
     queryAllCollection<Student>('students', { max: 3000 }),
