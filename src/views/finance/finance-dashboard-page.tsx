@@ -21,6 +21,7 @@ import {
   ChartCard,
   ChartLegend,
   ChartTooltip,
+  GlowDot,
   chartAxisProps,
   chartGridProps,
 } from '@/components/shared/chart-chrome'
@@ -50,14 +51,6 @@ import {
   useLetterhead,
   yearOptions,
 } from '@/views/hr/shared'
-
-const COLORS = {
-  fees: '#0d8a7f',
-  other: '#14b8a6',
-  expenses: '#c27803',
-  salaries: '#134a66',
-  net: '#6366f1',
-}
 
 const compact = (v: number) =>
   Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(Math.abs(v) >= 10_000 ? 0 : 1)}k` : `$${Math.round(v)}`
@@ -308,24 +301,34 @@ export function FinanceDashboardPage() {
           legend={
             <ChartLegend
               items={[
-                { label: 'Fee payments', color: COLORS.fees },
-                { label: 'Other revenue', color: COLORS.other },
+                { label: 'Fee payments', color: '#22d3ee' },
+                { label: 'Other revenue', color: '#14b8a6' },
               ]}
             />
           }
         >
-          <div className="h-52">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={months} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <BarChart data={months} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="finFees" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.85} />
+                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.12} />
+                  </linearGradient>
+                  <linearGradient id="finOther" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.2} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="label" {...chartAxisProps} dy={4} />
+                <XAxis dataKey="label" {...chartAxisProps} dy={6} />
                 <YAxis {...chartAxisProps} width={48} tickFormatter={compact} />
                 <Tooltip
-                  cursor={{ fill: 'color-mix(in oklab, var(--muted) 55%, transparent)' }}
+                  cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
                   content={<ChartTooltip valueFormatter={(v) => formatMoney(v)} />}
                 />
-                <Bar dataKey="feePayments" name="Fee payments" stackId="rev" fill={COLORS.fees} maxBarSize={28} />
-                <Bar dataKey="otherRevenue" name="Other revenue" stackId="rev" fill={COLORS.other} radius={[6, 6, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="feePayments" name="Fee payments" stackId="rev" fill="url(#finFees)" maxBarSize={22} />
+                <Bar dataKey="otherRevenue" name="Other revenue" stackId="rev" fill="url(#finOther)" radius={[12, 12, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -337,27 +340,37 @@ export function FinanceDashboardPage() {
           legend={
             <ChartLegend
               items={[
-                { label: 'Salaries', color: COLORS.salaries },
-                { label: 'Other expenses', color: COLORS.expenses },
+                { label: 'Salaries', color: '#818cf8' },
+                { label: 'Other expenses', color: '#fb923c' },
               ]}
             />
           }
         >
-          <div className="h-52">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={months.map((m) => ({ ...m, otherExpenses: Math.max(0, m.expenses - m.salaries) }))}
-                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
               >
+                <defs>
+                  <linearGradient id="finSalaries" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#818cf8" stopOpacity={0.85} />
+                    <stop offset="100%" stopColor="#818cf8" stopOpacity={0.12} />
+                  </linearGradient>
+                  <linearGradient id="finExpenses" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#fb923c" stopOpacity={0.2} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="label" {...chartAxisProps} dy={4} />
+                <XAxis dataKey="label" {...chartAxisProps} dy={6} />
                 <YAxis {...chartAxisProps} width={48} tickFormatter={compact} />
                 <Tooltip
-                  cursor={{ fill: 'color-mix(in oklab, var(--muted) 55%, transparent)' }}
+                  cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
                   content={<ChartTooltip valueFormatter={(v) => formatMoney(v)} />}
                 />
-                <Bar dataKey="salaries" name="Salaries" stackId="exp" fill={COLORS.salaries} maxBarSize={28} />
-                <Bar dataKey="otherExpenses" name="Other expenses" stackId="exp" fill={COLORS.expenses} radius={[6, 6, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="salaries" name="Salaries" stackId="exp" fill="url(#finSalaries)" maxBarSize={22} />
+                <Bar dataKey="otherExpenses" name="Other expenses" stackId="exp" fill="url(#finExpenses)" radius={[12, 12, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -369,56 +382,58 @@ export function FinanceDashboardPage() {
           legend={
             <ChartLegend
               items={[
-                { label: 'Revenue', color: COLORS.fees },
-                { label: 'Expenses', color: COLORS.expenses },
-                { label: 'Net', color: COLORS.net },
+                { label: 'Revenue', color: '#22d3ee' },
+                { label: 'Expenses', color: '#fb923c' },
+                { label: 'Net', color: '#818cf8' },
               ]}
             />
           }
         >
-          <div className="h-52">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={months} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <LineChart data={months} margin={{ top: 18, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="label" {...chartAxisProps} dy={4} />
+                <XAxis dataKey="label" {...chartAxisProps} dy={6} />
                 <YAxis {...chartAxisProps} width={48} tickFormatter={compact} />
                 <Tooltip
-                  cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
                   content={<ChartTooltip valueFormatter={(v) => formatMoney(v)} />}
                 />
-                <Line type="monotone" dataKey="revenue" name="Revenue" stroke={COLORS.fees} strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="expenses" name="Expenses" stroke={COLORS.expenses} strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="net" name="Net" stroke={COLORS.net} strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
+                <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#22d3ee" strokeWidth={2.5} dot={<GlowDot color="#0891b2" />} activeDot={<GlowDot color="#0891b2" />} />
+                <Line type="monotone" dataKey="expenses" name="Expenses" stroke="#fb923c" strokeWidth={2.5} dot={<GlowDot color="#fb923c" />} activeDot={<GlowDot color="#fb923c" />} />
+                <Line type="monotone" dataKey="net" name="Net" stroke="#818cf8" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>
 
         <ChartCard title="Salary trends" description="Net salaries paid per month (locked payrolls)">
-          <div className="h-52">
+          <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={months} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <AreaChart data={months} margin={{ top: 18, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="salaryFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#134a66" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#0d8a7f" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#818cf8" stopOpacity={0.5} />
+                    <stop offset="48%" stopColor="#38bdf8" stopOpacity={0.14} />
+                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="label" {...chartAxisProps} dy={4} />
+                <XAxis dataKey="label" {...chartAxisProps} dy={6} />
                 <YAxis {...chartAxisProps} width={48} tickFormatter={compact} />
                 <Tooltip
-                  cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
                   content={<ChartTooltip valueFormatter={(v) => formatMoney(v)} />}
                 />
                 <Area
                   type="monotone"
                   dataKey="salaries"
                   name="Salaries"
-                  stroke={COLORS.salaries}
+                  stroke="#6366f1"
                   strokeWidth={2.5}
                   fill="url(#salaryFill)"
-                  activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: COLORS.salaries }}
+                  dot={<GlowDot color="#6366f1" />}
+                  activeDot={<GlowDot color="#6366f1" />}
                 />
               </AreaChart>
             </ResponsiveContainer>

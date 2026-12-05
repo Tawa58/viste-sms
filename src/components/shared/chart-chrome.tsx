@@ -9,9 +9,28 @@ export const chartAxisProps = {
 }
 
 export const chartGridProps = {
-  stroke: 'var(--border)',
-  strokeDasharray: '3 6',
+  stroke: 'color-mix(in oklab, var(--muted-foreground) 16%, transparent)',
+  strokeDasharray: '1 7',
   vertical: false as const,
+}
+
+/** Soft halo marker, like a point sitting on a pale chart. */
+export function GlowDot({
+  cx,
+  cy,
+  color = '#0891b2',
+}: {
+  cx?: number
+  cy?: number
+  color?: string
+}) {
+  if (cx == null || cy == null || Number.isNaN(cx) || Number.isNaN(cy)) return <g />
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={8} fill={color} fillOpacity={0.16} />
+      <circle cx={cx} cy={cy} r={3.5} fill="#ffffff" stroke={color} strokeWidth={2} />
+    </g>
+  )
 }
 
 type TooltipItem = {
@@ -98,7 +117,7 @@ export function ChartCard({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl border border-border/70 bg-gradient-to-b from-card to-card/80 shadow-card',
+        'overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_12px_32px_-22px_rgba(19,74,102,0.45)] dark:border-border dark:bg-card',
         className,
       )}
     >
