@@ -25,6 +25,7 @@ import {
   type EcdRating,
 } from '@/lib/ecd-checklist'
 import { notify } from '@/lib/notify'
+import { currentBillingTerm } from '@/lib/fees'
 import { catalogService, classService, studentService } from '@/services/api'
 import { cn, fullName } from '@/lib/utils'
 import type {
@@ -80,7 +81,8 @@ export function EcdChecklistPage() {
         setYears(y)
         setStaff(st)
         const nextClass = classId && ecd.some((c) => c.id === classId) ? classId : ecd[0]?.id ?? ''
-        const nextTerm = termId && t.some((x) => x.id === termId) ? termId : t[0]?.id ?? ''
+        const nextTerm =
+          termId && t.some((x) => x.id === termId) ? termId : currentBillingTerm(t)?.id ?? t[0]?.id ?? ''
         if (nextClass !== classId || nextTerm !== termId) {
           const next = new URLSearchParams(searchParams)
           if (nextClass) next.set('classId', nextClass)
@@ -219,6 +221,7 @@ export function EcdChecklistPage() {
           teacherName={teacherName}
           existing={rows.find((r) => r.studentId === student.id)}
           canEnter={canEnter}
+          canApprove={hasPermission('results.approve')}
           onBack={() => setParam({ studentId: '' })}
           onSaved={reloadRows}
         />
@@ -304,6 +307,7 @@ function EcdChecklistForm({
   teacherName,
   existing,
   canEnter,
+  canApprove,
   onBack,
   onSaved,
 }: {
@@ -314,6 +318,7 @@ function EcdChecklistForm({
   teacherName: string
   existing?: EcdChecklist
   canEnter: boolean
+  canApprove: boolean
   onBack: () => void
   onSaved: () => Promise<void>
 }) {
@@ -336,10 +341,10 @@ function EcdChecklistForm({
   const [comments, setComments] = useState(existing?.comments ?? '')
   const [overall, setOverall] = useState<EcdOverallProgress | ''>(existing?.overall ?? '')
   const [signatures, setSignatures] = useState({
-    classTeacher: existing?.signatures.classTeacher ?? emptySignatures.classTeacher,
-    ecdCoordinator: existing?.signatures.ecdCoordinator ?? emptySignatures.ecdCoordinator,
-    principal: existing?.signatures.principal ?? emptySignatures.principal,
-    parentGuardian: existing?.signatures.parentGuardian ?? emptySignatures.parentGuardian,
+    classTeacher: existing?.signatures?.classTeacher ?? emptySignatures.classTeacher,
+    ecdCoordinator: existing?.signatures?.ecdCoordinator ?? emptySignatures.ecdCoordinator,
+    principal: existing?.signatures?.principal ?? emptySignatures.principal,
+    parentGuardian: existing?.signatures?.parentGuardian ?? emptySignatures.parentGuardian,
   })
 
   useEffect(() => {
@@ -354,10 +359,10 @@ function EcdChecklistForm({
     setComments(existing?.comments ?? '')
     setOverall(existing?.overall ?? '')
     setSignatures({
-      classTeacher: existing?.signatures.classTeacher ?? emptySignatures.classTeacher,
-      ecdCoordinator: existing?.signatures.ecdCoordinator ?? emptySignatures.ecdCoordinator,
-      principal: existing?.signatures.principal ?? emptySignatures.principal,
-      parentGuardian: existing?.signatures.parentGuardian ?? emptySignatures.parentGuardian,
+      classTeacher: existing?.signatures?.classTeacher ?? emptySignatures.classTeacher,
+      ecdCoordinator: existing?.signatures?.ecdCoordinator ?? emptySignatures.ecdCoordinator,
+      principal: existing?.signatures?.principal ?? emptySignatures.principal,
+      parentGuardian: existing?.signatures?.parentGuardian ?? emptySignatures.parentGuardian,
     })
   }, [existing?.id, student.id, teacherName, student.dateOfBirth])
 
@@ -366,7 +371,7 @@ function EcdChecklistForm({
   const flow = normalizeEcdStatus(existing?.status)
   const lockedForTeacher =
     flow === 'PUBLISHED' || flow === 'APPROVED' || flow === 'UNDER_REVIEW'
-  const canEditSheet = canEnter && !lockedForTeacher
+  const canEditSheet = canEnter && (!lockedForTeacher || canApprove)
 
   async function save(status: 'DRAFT' | 'SUBMITTED') {
     if (!canEditSheet) return
@@ -482,7 +487,7 @@ function EcdChecklistForm({
         blank of {summary.total}
       </p>
 
-      {lockedForTeacher ? (
+      {lockedForTeacher && !canApprove ? (
         <Alert
           title={isEcdReleasedToPortal(existing?.status) ? 'Released to portal' : 'Awaiting approval'}
           tone="info"

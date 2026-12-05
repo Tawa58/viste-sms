@@ -366,6 +366,10 @@ export const firestoreCatalogService = {
     const { apiCatalogService } = await import('@/services/api/server-api-services')
     return apiCatalogService.getPendingEcdChecklists()
   },
+  async getReleasedEcdChecklists() {
+    const { apiCatalogService } = await import('@/services/api/server-api-services')
+    return apiCatalogService.getReleasedEcdChecklists()
+  },
   async upsertEcdChecklist(input: import('@/types').EcdChecklistWrite) {
     const { apiCatalogService } = await import('@/services/api/server-api-services')
     return apiCatalogService.upsertEcdChecklist(input)
