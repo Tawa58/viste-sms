@@ -6,7 +6,7 @@ import { pickReleasedEcdChecklist } from '@/lib/ecd-checklist'
 import type { SessionContext } from '@/server/auth/session'
 import { getStudentOrThrow } from '@/server/authorization/isolation'
 import { forbidden } from '@/server/errors'
-import { queryCollection } from '@/server/repositories/firestore-repo'
+import { getDoc, queryCollection } from '@/server/repositories/firestore-repo'
 import {
   isFeeCleared,
   listInvoices,
@@ -20,6 +20,7 @@ import { currentMonthPeriod, invoiceBalance, invoicesForBillingPeriod } from '@/
 import { getResultsPortal } from '@/server/services/results-service'
 import { getFeePolicy, getSchoolProfile } from '@/server/services/school-settings-service'
 import type {
+  AcademicYear,
   Announcement,
   Assessment,
   AttendanceRecord,
@@ -575,8 +576,22 @@ export async function getStudentPortalBundle(session: SessionContext): Promise<S
     }
   }
 
+  let promotionWelcome: StudentPortalBundle['promotionWelcome'] = null
+  if (
+    student.lastPromotionYearId &&
+    student.lastPromotionYearId !== student.promotionWelcomeSeenYearId
+  ) {
+    const year = await getDoc<AcademicYear>('academicYears', student.lastPromotionYearId)
+    promotionWelcome = {
+      yearId: student.lastPromotionYearId,
+      yearName: year?.name || student.lastPromotionYearId,
+      className,
+    }
+  }
+
   return {
     generatedAt: new Date().toISOString(),
+    promotionWelcome,
     school: {
       name: school?.name || 'Viste High School',
       motto: school?.motto,

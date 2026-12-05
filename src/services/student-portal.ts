@@ -10,10 +10,13 @@ import type {
 
 export type StudentPortalService = {
   get(): Promise<StudentPortalBundle>
+  acknowledgePromotion(): Promise<{ ok: true }>
 }
 
 const apiStudentPortalService: StudentPortalService = {
   get: () => apiFetch<StudentPortalBundle>('/api/v1/portal', { skipCache: true }),
+  acknowledgePromotion: () =>
+    apiFetch<{ ok: true }>('/api/v1/portal/promotion-welcome', { method: 'POST' }),
 }
 
 function isoDate(d: Date) {
@@ -388,6 +391,7 @@ function demoBundle(): StudentPortalBundle {
 
 const mockStudentPortalService: StudentPortalService = {
   get: () => mockRequest(demoBundle()),
+  acknowledgePromotion: () => mockRequest({ ok: true as const }),
 }
 
 export const studentPortalService: StudentPortalService = USE_MOCK_API

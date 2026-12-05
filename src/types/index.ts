@@ -193,6 +193,8 @@ export interface Student {
   termId?: string
   /** Academic year id for which this learner was last moved up a class. */
   lastPromotionYearId?: string
+  /** Welcome already shown for this promotion year. The student number never changes. */
+  promotionWelcomeSeenYearId?: string
   /** Subjects the student is registered for. */
   subjectIds: string[]
   sportIds?: string[]
@@ -1479,6 +1481,8 @@ export interface StudentPortalBundle {
   announcements: Announcement[]
   documents: StudentPortalDocument[]
   activities: StudentPortalActivities
+  /** Shown once, the first time this learner signs in after moving up a class. */
+  promotionWelcome?: { yearId: string; yearName: string; className: string } | null
 }
 
 export * from './hr'

@@ -897,7 +897,11 @@ export function StudentDetailPage() {
             <p className="text-sm text-muted-foreground">No marks available.</p>
           ) : marks.length === 0 ? null : (
             <ul className="divide-y divide-border/70">
-              {marks.map((m) => {
+              {marks.filter((m) => {
+                const assessment = assessments.find((row) => row.id === m.assessmentId)
+                if (!assessment?.classId || assessment.classId === student.classId) return true
+                return assessment.type === 'TERMLY'
+              }).map((m) => {
                 const assessment = assessments.find((row) => row.id === m.assessmentId)
                 const className = classes.find((row) => row.id === assessment?.classId)?.name
                 const termName = terms.find((row) => row.id === assessment?.termId)?.name
