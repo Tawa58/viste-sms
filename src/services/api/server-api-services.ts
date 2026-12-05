@@ -393,6 +393,7 @@ type DashboardPayload = {
   attendanceOverview: { name: string; value: number }[]
   feeCollection: { month: string; collected: number; outstanding: number }[]
   performance: { subject: string; average: number }[]
+  academicLevels?: import('@/lib/academic-performance').AcademicLevelRow[]
   recentPayments: Payment[]
   recentActivities: { id: string; title: string; detail: string; at: string }[]
 }
@@ -416,6 +417,9 @@ export const apiDashboardService: DashboardService = {
   },
   async getPerformance() {
     return (await loadDashboardOnce()).performance
+  },
+  async getAcademicLevels() {
+    return (await loadDashboardOnce()).academicLevels ?? []
   },
   async getRecentPayments() {
     return (await loadDashboardOnce()).recentPayments
