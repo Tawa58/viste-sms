@@ -12,7 +12,7 @@ import {
 import { printPortalSlips } from '@/components/shared/student-portal-access-card'
 import { currentPortalMonth, formatPortalMonth } from '@/lib/student-portal'
 import { notify } from '@/lib/notify'
-import { canManageStudents } from '@/lib/roles'
+import { canManageStudents, canPromoteYear } from '@/lib/roles'
 import { useAuth } from '@/contexts/auth-context'
 import { USE_SERVER_API } from '@/services/api'
 import { USE_MOCK_API } from '@/services/api/client'
@@ -85,6 +85,7 @@ const PAGE_SIZE = 8
 export function StudentsPage() {
   const { user } = useAuth()
   const canManage = user ? canManageStudents(user.role) : false
+  const canPromote = user ? canPromoteYear(user.role) : false
   const isTeacher = user?.role === 'TEACHER'
   const [loading, setLoading] = useState(true)
   const [studentsLoading, setStudentsLoading] = useState(false)
@@ -414,7 +415,7 @@ export function StudentsPage() {
         actions={
           canManage ? (
             <>
-              {studentService.promoteYear ? (
+              {canPromote && studentService.promoteYear ? (
                 <Button variant="outline" onClick={() => setPromoteOpen(true)}>
                   <GraduationCap /> Move to next class
                 </Button>
@@ -435,7 +436,7 @@ export function StudentsPage() {
       {canManage ? (
         <PortalCodesDialog open={portalOpen} onOpenChange={setPortalOpen} classes={classes} />
       ) : null}
-      {canManage && studentService.promoteYear ? (
+      {canPromote && studentService.promoteYear ? (
         <PromoteYearDialog
           open={promoteOpen}
           onOpenChange={setPromoteOpen}
@@ -970,9 +971,10 @@ function PromoteYearDialog({
         <DialogHeader>
           <DialogTitle>Move everyone to the next class</DialogTitle>
           <DialogDescription>
-            Form 1 Eagle becomes Form 2 Eagle, and the same step is applied to every other class.
-            Each learner keeps their profile, marks, and ECD results from the class they leave.
-            This does not bill fees again.
+            A school administrator confirms this for the whole school. Form 1 Eagle becomes Form 2
+            Eagle, and the same step is applied to every other class. Each learner keeps their
+            profile, marks, and ECD results from the class they leave. This does not bill fees
+            again.
           </DialogDescription>
         </DialogHeader>
         {loadingPreview ? (

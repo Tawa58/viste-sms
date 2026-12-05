@@ -170,6 +170,11 @@ export function canManageSchoolSettings(role: UserRole) {
   return SCHOOL_SETTINGS_ROLES.includes(role)
 }
 
+/** End-of-year promotion is confirmed by a school administrator. */
+export function canPromoteYear(role: UserRole) {
+  return canManageSchoolSettings(role)
+}
+
 /** Admin-level student registration, guardian edits, and full profile control. */
 export function canManageStudents(role: UserRole) {
   return (
