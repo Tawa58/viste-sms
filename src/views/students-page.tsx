@@ -120,6 +120,7 @@ export function StudentsPage() {
   const [portalOpen, setPortalOpen] = useState(false)
   const [promoteOpen, setPromoteOpen] = useState(false)
   const [celebrateMove, setCelebrateMove] = useState(false)
+  const [celebrateClass, setCelebrateClass] = useState<string | undefined>()
   const [directoryReload, setDirectoryReload] = useState(0)
 
   useEffect(() => {
@@ -421,6 +422,18 @@ export function StudentsPage() {
         actions={
           canManage ? (
             <>
+              {canPromote ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    primeCelebrationAudio()
+                    setCelebrateClass('Form 2 Eagle')
+                    setCelebrateMove(true)
+                  }}
+                >
+                  <GraduationCap /> Try the welcome
+                </Button>
+              ) : null}
               {canPromote && studentService.promoteYear ? (
                 <Button variant="outline" onClick={() => setPromoteOpen(true)}>
                   <GraduationCap /> Move to next class
@@ -447,10 +460,17 @@ export function StudentsPage() {
           open={promoteOpen}
           onOpenChange={setPromoteOpen}
           onDone={() => setDirectoryReload((n) => n + 1)}
-          onCelebrated={() => setCelebrateMove(true)}
+          onCelebrated={() => {
+            setCelebrateClass(undefined)
+            setCelebrateMove(true)
+          }}
         />
       ) : null}
-      <PromotionCelebration open={celebrateMove} onClose={() => setCelebrateMove(false)} />
+      <PromotionCelebration
+        open={celebrateMove}
+        className={celebrateClass}
+        onClose={() => setCelebrateMove(false)}
+      />
 
       <div className="overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-card to-card/80 shadow-card">
         <div className="space-y-4 border-b border-border/70 bg-muted/25 p-3 sm:p-5">
