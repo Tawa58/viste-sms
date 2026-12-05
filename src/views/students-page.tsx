@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
+  GraduationCap,
   KeyRound,
   MoreHorizontal,
   Plus,
@@ -57,6 +58,7 @@ import { cn, fullName } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { EDUCATION_LEVELS, educationLevelName } from '@/lib/education-levels'
 import { previewNextVhsNumber } from '@/lib/student-numbers'
+import type { YearPromotionPlan } from '@/lib/year-promotion'
 import type {
   ClubActivity,
   Guardian,
@@ -68,6 +70,15 @@ import type {
   StudentPortalBatchRow,
   Subject,
 } from '@/types'
+
+type YearPromotionResult = YearPromotionPlan & {
+  academicYearName: string
+  dryRun: boolean
+  promoted: number
+  graduated: number
+  skipped: number
+  unmatched: number
+}
 
 const PAGE_SIZE = 8
 
@@ -101,6 +112,8 @@ export function StudentsPage() {
   const [form, setForm] = useState<StudentFormValues>(studentToFormValues())
   const [saving, setSaving] = useState(false)
   const [portalOpen, setPortalOpen] = useState(false)
+  const [promoteOpen, setPromoteOpen] = useState(false)
+  const [directoryReload, setDirectoryReload] = useState(0)
 
   useEffect(() => {
     let mounted = true
@@ -157,7 +170,7 @@ export function StudentsPage() {
     return () => {
       mounted = false
     }
-  }, [isTeacher])
+  }, [isTeacher, directoryReload])
 
   useEffect(() => {
     if (loading) return
@@ -199,7 +212,7 @@ export function StudentsPage() {
     return () => {
       mounted = false
     }
-  }, [loading, isTeacher, classFilter])
+  }, [loading, isTeacher, classFilter, directoryReload])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
@@ -401,6 +414,11 @@ export function StudentsPage() {
         actions={
           canManage ? (
             <>
+              {studentService.promoteYear ? (
+                <Button variant="outline" onClick={() => setPromoteOpen(true)}>
+                  <GraduationCap /> Move to next class
+                </Button>
+              ) : null}
               {studentService.issuePortalCodesForClass ? (
                 <Button variant="outline" onClick={() => setPortalOpen(true)}>
                   <KeyRound /> Portal codes
@@ -416,6 +434,13 @@ export function StudentsPage() {
 
       {canManage ? (
         <PortalCodesDialog open={portalOpen} onOpenChange={setPortalOpen} classes={classes} />
+      ) : null}
+      {canManage && studentService.promoteYear ? (
+        <PromoteYearDialog
+          open={promoteOpen}
+          onOpenChange={setPromoteOpen}
+          onDone={() => setDirectoryReload((n) => n + 1)}
+        />
       ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-card to-card/80 shadow-card">
@@ -854,6 +879,143 @@ function TeacherStudentsView({
         </div>
       )}
     </div>
+  )
+}
+
+function PromoteYearDialog({
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: () => void
+}) {
+  const [loadingPreview, setLoadingPreview] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [preview, setPreview] = useState<YearPromotionResult | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open || !studentService.promoteYear) return
+    let mounted = true
+    setLoadingPreview(true)
+    setError('')
+    setPreview(null)
+    studentService
+      .promoteYear({ dryRun: true })
+      .then((result) => {
+        if (mounted) setPreview(result)
+      })
+      .catch((err) => {
+        if (!mounted) return
+        setError(err instanceof Error ? err.message : 'Could not prepare the class move.')
+      })
+      .finally(() => {
+        if (mounted) setLoadingPreview(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [open])
+
+  const groups = useMemo(() => {
+    const rows = new Map<string, { label: string; count: number; detail: string }>()
+    for (const move of preview?.moves ?? []) {
+      const label =
+        move.action === 'GRADUATE'
+          ? `${move.fromClassName} finishes school`
+          : move.action === 'SKIP'
+            ? `${move.fromClassName} already moved this year`
+            : move.action === 'UNMATCHED'
+              ? `${move.fromClassName} needs attention`
+              : `${move.fromClassName} → ${move.toClassName ?? 'next class'}`
+      const key = `${move.action}:${label}:${move.detail}`
+      const current = rows.get(key)
+      if (current) current.count += 1
+      else rows.set(key, { label, count: 1, detail: move.detail })
+    }
+    return [...rows.values()]
+  }, [preview])
+
+  async function confirm() {
+    if (!studentService.promoteYear) return
+    setRunning(true)
+    setError('')
+    try {
+      const result = await studentService.promoteYear({ dryRun: false })
+      if (result.promoted + result.graduated === 0) {
+        setPreview(result)
+        setError('No learners were moved. Check the classes that need attention, then try again.')
+        return
+      }
+      notify.success(
+        'Learners moved up',
+        `${result.promoted} moved to the next class. ${result.graduated} finished the final class. Previous results stay on each profile.`,
+      )
+      onOpenChange(false)
+      onDone()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not move the learners.')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const ready = (preview?.promoted ?? 0) + (preview?.graduated ?? 0) > 0
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Move everyone to the next class</DialogTitle>
+          <DialogDescription>
+            Form 1 Eagle becomes Form 2 Eagle, and the same step is applied to every other class.
+            Each learner keeps their profile, marks, and ECD results from the class they leave.
+            This does not bill fees again.
+          </DialogDescription>
+        </DialogHeader>
+        {loadingPreview ? (
+          <p className="text-sm text-muted-foreground">Checking every class…</p>
+        ) : null}
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {preview ? (
+          <div className="space-y-3 text-sm">
+            <p>
+              Academic year <span className="font-medium">{preview.academicYearName}</span>. This
+              runs once for that year. The next move waits until the following academic year.
+            </p>
+            <p className="text-muted-foreground">
+              {preview.promoted} to move · {preview.graduated} finishing school · {preview.skipped}{' '}
+              already moved · {preview.unmatched} not moved
+            </p>
+            {preview.classesToCreate.length > 0 ? (
+              <p>
+                New classes: {preview.classesToCreate.map((cls) => cls.name).join(', ')}.
+              </p>
+            ) : null}
+            <ul className="max-h-64 divide-y divide-border/70 overflow-y-auto rounded-xl border border-border">
+              {groups.map((group) => (
+                <li key={group.label + group.detail} className="px-3 py-2">
+                  <p className="font-medium">
+                    {group.label} · {group.count}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{group.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={running}>
+            Cancel
+          </Button>
+          <Button onClick={() => void confirm()} disabled={!ready || running || loadingPreview} loading={running}>
+            Move learners up
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

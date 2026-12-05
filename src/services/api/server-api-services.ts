@@ -222,6 +222,18 @@ export const apiStudentService: StudentService = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  promoteYear: (input) =>
+    apiFetch<import('@/lib/year-promotion').YearPromotionPlan & {
+      academicYearName: string
+      dryRun: boolean
+      promoted: number
+      graduated: number
+      skipped: number
+      unmatched: number
+    }>('/api/v1/students/promote', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   listTransfers: (studentId) =>
     apiFetch<ClassTransfer[]>(`/api/v1/students/${studentId}/transfers`),
   listExemptions: (studentId) =>

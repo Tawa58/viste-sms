@@ -444,10 +444,11 @@ export async function listStudentTransfers(
 ): Promise<ClassTransfer[]> {
   requirePermission(session, 'students.read')
   await assertCanAccessStudent(session, studentId)
-  const all = await queryCollection<ClassTransfer>('classTransfers', { limit: 100 })
-  return all
-    .filter((t) => t.studentId === studentId)
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const rows = await queryCollection<ClassTransfer>('classTransfers', {
+    limit: 100,
+    where: [{ field: 'studentId', op: '==', value: studentId }],
+  })
+  return rows.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 export async function createExemption(
