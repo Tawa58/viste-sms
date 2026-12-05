@@ -36,6 +36,7 @@ import {
   ECD_OVERALL_LABELS,
   ecdStatusLabel,
   isEcdClass,
+  isEcdEducationLevel,
   isEcdReleasedToPortal,
   summariseEcdRatings,
 } from '@/lib/ecd-checklist'
@@ -46,6 +47,7 @@ import {
   type ResultSlip,
   type SubjectClassSheet,
 } from '@/lib/result-sheet-pdf'
+import { currentBillingTerm } from '@/lib/fees'
 import { catalogService, classService, studentService } from '@/services/api'
 import { notify } from '@/lib/notify'
 import { fullName } from '@/lib/utils'
@@ -191,6 +193,176 @@ export function ExaminationsPage() {
   )
 }
 
+function EcdClassResultsCard({
+  classes,
+  classId,
+  onClassChange,
+  terms,
+  students,
+}: {
+  classes: SchoolClass[]
+  classId: string
+  onClassChange: (classId: string) => void
+  terms: Term[]
+  students: Student[]
+}) {
+  const [termId, setTermId] = useState('')
+  const [rows, setRows] = useState<EcdChecklist[]>([])
+  const [loading, setLoading] = useState(false)
+  const [selectedId, setSelectedId] = useState('')
+  const [sheet, setSheet] = useState<EcdChecklist | null>(null)
+  const selectedClass = classes.find((c) => c.id === classId)
+
+  useEffect(() => {
+    const current = currentBillingTerm(terms)?.id || terms[0]?.id || ''
+    setTermId((prev) => (prev && terms.some((t) => t.id === prev) ? prev : current))
+  }, [terms])
+
+  useEffect(() => {
+    setSelectedId('')
+    setSheet(null)
+  }, [classId, termId])
+
+  useEffect(() => {
+    if (!classId || !termId) {
+      setRows([])
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    void catalogService
+      .listEcdChecklists(classId, termId)
+      .then((list) => {
+        if (!cancelled) setRows(list)
+      })
+      .catch((err) => {
+        console.error(err)
+        if (!cancelled) setRows([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [classId, termId])
+
+  useEffect(() => {
+    if (!selectedId || !termId) {
+      setSheet(null)
+      return
+    }
+    let cancelled = false
+    void catalogService
+      .getEcdChecklist(selectedId, termId)
+      .then((next) => {
+        if (!cancelled) setSheet(next)
+      })
+      .catch((err) => {
+        console.error(err)
+        if (!cancelled) setSheet(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedId, termId])
+
+  const byStudent = useMemo(() => new Map(rows.map((row) => [row.studentId, row])), [rows])
+  const roster = students
+    .filter((s) => s.status === 'ACTIVE')
+    .slice()
+    .sort((a, b) => fullName(a).localeCompare(fullName(b)))
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>ECD development results</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          ECD A and ECD B results are the learner development checklist, not a subject mark.
+          Open a learner to see the same sheet students and parents see.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Class</Label>
+            <Select value={classId} onChange={(e) => onClassChange(e.target.value)}>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Term</Label>
+            <Select value={termId} onChange={(e) => setTermId(e.target.value)}>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading ECD results…</p>
+        ) : roster.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No active learners in this class.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {roster.map((student) => {
+              const row = byStudent.get(student.id)
+              const ticks = row ? summariseEcdRatings(row.ratings) : null
+              return (
+                <li key={student.id}>
+                  <button
+                    type="button"
+                    className={`flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left ${
+                      selectedId === student.id ? 'bg-primary/5' : 'hover:bg-muted/40'
+                    }`}
+                    onClick={() => setSelectedId(student.id)}
+                  >
+                    <span>
+                      <span className="block font-medium">{fullName(student)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {row
+                          ? `${ecdStatusLabel(row.status)} · Achieved ${ticks?.A ?? 0} · Developing ${ticks?.D ?? 0} · Not yet ${ticks?.NY ?? 0}`
+                          : 'Not started this term'}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {selectedId && sheet ? (
+          <EcdResultsSheet
+            sheet={sheet}
+            learnerName={
+              roster.find((s) => s.id === selectedId)
+                ? fullName(roster.find((s) => s.id === selectedId)!)
+                : 'Learner'
+            }
+            className={selectedClass?.name}
+            termName={terms.find((t) => t.id === termId)?.name}
+          />
+        ) : selectedId ? (
+          <Alert title="No checklist for this term yet" tone="info">
+            Open ECD checklist to record this learner’s skills for the selected term.
+          </Alert>
+        ) : null}
+        <Button variant="outline" asChild>
+          <Link to={`/ecd-checklist?classId=${classId}&termId=${termId}`}>
+            Open the ECD checklist editor
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 function ClassSubjectMarksPanel() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
@@ -271,7 +443,7 @@ function ClassSubjectMarksPanel() {
         if (urlSubject && subjectList.some((s) => s.id === urlSubject)) return urlSubject
         return prev || subjectList[0]?.id || ''
       })
-      setTermId((prev) => prev || t.find((x) => x.sequence === 1)?.id || t[0]?.id || '')
+      setTermId((prev) => prev || currentBillingTerm(t)?.id || t[0]?.id || '')
     })()
   }, [user?.staffId, isTeacher, searchParams.get('classId'), searchParams.get('subjectId'), searchParams.get('periodType')])
 
@@ -651,6 +823,18 @@ function ClassSubjectMarksPanel() {
     } finally {
       setSaving(false)
     }
+  }
+
+  if (selectedClass && isEcdClass(selectedClass)) {
+    return (
+      <EcdClassResultsCard
+        classes={classes}
+        classId={classId}
+        onClassChange={setClassId}
+        terms={terms}
+        students={roster}
+      />
+    )
   }
 
   if (isTeacher && classes.length === 0) {
@@ -1069,20 +1253,23 @@ export function ApprovalsPage() {
   const [loading, setLoading] = useState(true)
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [ecdPending, setEcdPending] = useState<EcdChecklist[]>([])
+  const [ecdReleased, setEcdReleased] = useState<EcdChecklist[]>([])
   const [classes, setClasses] = useState<SchoolClass[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [terms, setTerms] = useState<Term[]>([])
 
   async function reload() {
-    const [pending, ecd, cls, st, t] = await Promise.all([
+    const [pending, ecd, released, cls, st, t] = await Promise.all([
       catalogService.getPendingAssessments(),
       catalogService.getPendingEcdChecklists(),
+      catalogService.getReleasedEcdChecklists().catch(() => [] as EcdChecklist[]),
       classService.list().catch(() => [] as SchoolClass[]),
       studentService.list().catch(() => [] as Student[]),
       catalogService.getTerms().catch(() => [] as Term[]),
     ])
     setAssessments(pending)
     setEcdPending(ecd)
+    setEcdReleased(released)
     setClasses(cls)
     setStudents(st)
     setTerms(t)
@@ -1124,8 +1311,78 @@ export function ApprovalsPage() {
         terms={terms}
         onUpdated={reload}
       />
+      <ReleasedEcdResultsPanel rows={ecdReleased} classes={classes} students={students} terms={terms} />
       <ResultsApprovalsPanel assessments={assessments} onUpdated={reload} />
     </div>
+  )
+}
+
+function ReleasedEcdResultsPanel({
+  rows,
+  classes,
+  students,
+  terms,
+}: {
+  rows: EcdChecklist[]
+  classes: SchoolClass[]
+  students: Student[]
+  terms: Term[]
+}) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const studentName = (id: string) => {
+    const s = students.find((x) => x.id === id)
+    return s ? fullName(s) : id
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Released ECD results</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Checklists already released to students, parents, and teachers. Open a learner to read
+          the same result sheet.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No ECD results have been released yet.</p>
+        ) : (
+          rows.map((row) => {
+            const open = openId === row.id
+            return (
+              <div key={row.id} className="rounded-xl border border-border">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div>
+                    <p className="font-medium">{studentName(row.studentId)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {classes.find((c) => c.id === row.classId)?.name || row.classId} ·{' '}
+                      {terms.find((t) => t.id === row.termId)?.name || row.termId} · Released
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setOpenId(open ? null : row.id)}
+                  >
+                    {open ? 'Hide results' : 'View results'}
+                  </Button>
+                </div>
+                {open ? (
+                  <div className="border-t border-border px-4 py-3">
+                    <EcdResultsSheet
+                      sheet={row}
+                      learnerName={studentName(row.studentId)}
+                      className={classes.find((c) => c.id === row.classId)?.name}
+                      termName={terms.find((t) => t.id === row.termId)?.name}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )
+          })
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -1176,8 +1433,9 @@ function EcdApprovalsPanel({
       <CardHeader>
         <CardTitle>Pending ECD checklists</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Completed checklists are already on the learner portal. Deny one to take it off.
-          A checklist stays hidden when the school blocks results for unpaid fees.
+          Review and release ECD learner development sheets. After release, the same sheet stays
+          under Released ECD results. Students and parents do not see it when the school blocks
+          results for unpaid fees.
         </p>
       </CardHeader>
       <CardContent>
@@ -1809,7 +2067,7 @@ function StaffClassResultsPage() {
         setTerms(t)
         const subjectList = [...subs].sort((a, b) => a.name.localeCompare(b.name))
         setSubjects(subjectList)
-        setTermId((prev) => prev || t.find((x) => x.sequence === 1)?.id || t[0]?.id || '')
+        setTermId((prev) => prev || currentBillingTerm(t)?.id || t[0]?.id || '')
         setClassId((prev) => prev || active[0]?.id || '')
         setSubjectId((prev) => prev || (isTeacher ? subjectList[0]?.id || '' : ''))
       })
@@ -1914,9 +2172,11 @@ function StaffClassResultsPage() {
       return
     }
     let cancelled = false
+    const learner = students.find((s) => s.id === selectedId)
+    const learnerIsEcd = ecdMode || isEcdEducationLevel(learner?.educationLevelId)
     setView(null)
     setEcdSheet(null)
-    if (ecdMode) {
+    if (learnerIsEcd) {
       if (!termId) {
         setLoadingEcdSheet(false)
         return () => {
@@ -1957,7 +2217,7 @@ function StaffClassResultsPage() {
     return () => {
       cancelled = true
     }
-  }, [selectedId, ecdMode, termId])
+  }, [selectedId, ecdMode, termId, students])
 
   const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students])
 
@@ -2459,7 +2719,7 @@ function StaffClassResultsPage() {
         </CardContent>
       </Card>
 
-      {ecdMode && selectedId && ecdSheet && ecdSheet.studentId === selectedId ? (
+      {selectedId && ecdSheet && ecdSheet.studentId === selectedId ? (
         <EcdResultsSheet
           sheet={ecdSheet}
           learnerName={
@@ -2469,9 +2729,13 @@ function StaffClassResultsPage() {
           className={selectedClass?.name}
           termName={terms.find((t) => t.id === termId)?.name}
         />
-      ) : ecdMode && selectedId && loadingEcdSheet ? (
+      ) : selectedId &&
+        (ecdMode || isEcdEducationLevel(studentById.get(selectedId)?.educationLevelId)) &&
+        loadingEcdSheet ? (
         <p className="text-sm text-muted-foreground">Loading this learner’s checklist…</p>
-      ) : ecdMode && selectedId && !ecdSheet ? (
+      ) : selectedId &&
+        (ecdMode || isEcdEducationLevel(studentById.get(selectedId)?.educationLevelId)) &&
+        !ecdSheet ? (
         <Alert title="No checklist for this term yet" tone="info">
           Open ECD checklist to tick this learner’s skills for the selected term.
         </Alert>

@@ -10,6 +10,7 @@ import {
   getEcdChecklistService,
   listEcdChecklistsService,
   listPendingEcdChecklistsService,
+  listReleasedEcdChecklistsService,
   transitionEcdChecklistService,
   upsertEcdChecklistService,
 } from '@/server/services/ecd-checklist-service'
@@ -20,6 +21,9 @@ export const GET = withApiHandler(async (request) => {
   const kind = url.searchParams.get('kind')
   if (kind === 'pending') {
     return jsonOk(await listPendingEcdChecklistsService(session))
+  }
+  if (kind === 'released') {
+    return jsonOk(await listReleasedEcdChecklistsService(session))
   }
   const classId = url.searchParams.get('classId')
   const termId = url.searchParams.get('termId')

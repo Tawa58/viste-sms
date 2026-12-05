@@ -642,6 +642,8 @@ export const apiCatalogService = {
     ),
   getPendingEcdChecklists: () =>
     apiFetch<EcdChecklist[]>('/api/v1/ecd-checklists?kind=pending', { skipCache: true }),
+  getReleasedEcdChecklists: () =>
+    apiFetch<EcdChecklist[]>('/api/v1/ecd-checklists?kind=released', { skipCache: true }),
   upsertEcdChecklist: (input: EcdChecklistWrite) =>
     apiFetch<EcdChecklist>('/api/v1/ecd-checklists', {
       method: 'PUT',

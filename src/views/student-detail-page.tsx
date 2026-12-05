@@ -29,6 +29,8 @@ import { useAuth } from '@/contexts/auth-context'
 import { notify } from '@/lib/notify'
 import { canEditStudentLimited, canManageStudents } from '@/lib/roles'
 import { educationLevelName } from '@/lib/education-levels'
+import { isEcdEducationLevel } from '@/lib/ecd-checklist'
+import { EcdResultsSheet } from '@/components/shared/ecd-checklist-ticks'
 import {
   balanceForBillingPeriod,
   currentBillingTerm,
@@ -80,6 +82,7 @@ export function StudentDetailPage() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [marks, setMarks] = useState<Mark[]>([])
+  const [ecdSheets, setEcdSheets] = useState<import('@/types').EcdChecklist[]>([])
 
   const [editOpen, setEditOpen] = useState(false)
   const [guardianOpen, setGuardianOpen] = useState(false)
@@ -148,6 +151,34 @@ export function StudentDetailPage() {
       setLoading(false)
     })
   }, [id])
+
+  useEffect(() => {
+    if (!student || terms.length === 0) {
+      setEcdSheets([])
+      return
+    }
+    const studentClass = classes.find((c) => c.id === student.classId)
+    const ecd =
+      isEcdEducationLevel(student.educationLevelId) ||
+      isEcdEducationLevel(studentClass?.educationLevelId) ||
+      /\becd\b/i.test(studentClass?.name ?? '') ||
+      /\becd\b/i.test(studentClass?.level ?? '')
+    if (!ecd) {
+      setEcdSheets([])
+      return
+    }
+    let cancelled = false
+    void Promise.all(
+      terms.map((term) =>
+        catalogService.getEcdChecklist(student.id, term.id).catch(() => null),
+      ),
+    ).then((rows) => {
+      if (!cancelled) setEcdSheets(rows.filter((row): row is NonNullable<typeof row> => Boolean(row)))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [student, terms, classes])
 
   const isClassTeacherOfStudent = Boolean(
     user?.staffId &&
@@ -426,6 +457,8 @@ export function StudentDetailPage() {
   const studentClass = classes.find((c) => c.id === student.classId)
   const cls = studentClass?.name ?? '—'
   const showEcdChecklist =
+    isEcdEducationLevel(student.educationLevelId) ||
+    isEcdEducationLevel(studentClass?.educationLevelId) ||
     /\becd\b/i.test(studentClass?.name ?? '') ||
     /\becd\b/i.test(studentClass?.educationLevelId ?? '') ||
     /\becd\b/i.test(studentClass?.level ?? '')
@@ -842,10 +875,19 @@ export function StudentDetailPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="results" className="pt-2">
-          {marks.length === 0 ? (
+        <TabsContent value="results" className="space-y-4 pt-2">
+          {ecdSheets.map((sheet) => (
+            <EcdResultsSheet
+              key={sheet.id}
+              sheet={sheet}
+              learnerName={fullName(student)}
+              className={cls}
+              termName={terms.find((t) => t.id === sheet.termId)?.name}
+            />
+          ))}
+          {ecdSheets.length === 0 && marks.length === 0 ? (
             <p className="text-sm text-muted-foreground">No marks available.</p>
-          ) : (
+          ) : marks.length === 0 ? null : (
             <ul className="divide-y divide-border/70">
               {marks.map((m) => (
                 <li key={m.id} className="flex items-center justify-between py-2.5 text-sm">

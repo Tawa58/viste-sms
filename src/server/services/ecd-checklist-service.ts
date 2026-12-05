@@ -272,6 +272,17 @@ export async function listPendingEcdChecklists(
     .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
 }
 
+/** Released ECD results. Admins keep these after approval; they are not only on the student portal. */
+export async function listReleasedEcdChecklists(
+  session: SessionContext,
+): Promise<EcdChecklist[]> {
+  requirePermission(session, 'results.read')
+  const rows = await queryAllCollection<EcdChecklist>('ecdChecklists', { max: 500 })
+  return rows
+    .filter((r) => isEcdReleasedToPortal(r.status))
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
+}
+
 export async function countPendingEcdChecklists(session: SessionContext): Promise<number> {
   requirePermission(session, 'results.approve')
   const rows = await queryAllCollection<EcdChecklist>('ecdChecklists', { max: 500 })
@@ -283,4 +294,5 @@ export const getEcdChecklistService = getEcdChecklist
 export const upsertEcdChecklistService = upsertEcdChecklist
 export const transitionEcdChecklistService = transitionEcdChecklist
 export const listPendingEcdChecklistsService = listPendingEcdChecklists
+export const listReleasedEcdChecklistsService = listReleasedEcdChecklists
 export const countPendingEcdChecklistsService = countPendingEcdChecklists

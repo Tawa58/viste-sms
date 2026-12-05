@@ -830,6 +830,8 @@ const mockCatalogService = {
         ['SUBMITTED', 'COMPLETED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(r.status),
       ),
     ),
+  getReleasedEcdChecklists: () =>
+    mockRequest(ecdChecklists.filter((r) => r.status === 'PUBLISHED')),
   upsertEcdChecklist: async (input: EcdChecklistWrite) => {
     const id = `ecdchk_${input.studentId}_${input.termId}`.replace(/[^a-zA-Z0-9_-]/g, '_')
     const status =
