@@ -41,6 +41,14 @@ export interface StudentService {
     notes?: string
     date?: string
   }): Promise<{ student: Student; transfer: import('@/types').ClassTransfer }>
+  promoteYear?(input: { dryRun: boolean }): Promise<import('@/lib/year-promotion').YearPromotionPlan & {
+    academicYearName: string
+    dryRun: boolean
+    promoted: number
+    graduated: number
+    skipped: number
+    unmatched: number
+  }>
   listTransfers?(studentId: string): Promise<import('@/types').ClassTransfer[]>
   listExemptions?(studentId: string): Promise<import('@/types').StudentExemption[]>
   createExemption?(

@@ -82,6 +82,7 @@ export function StudentDetailPage() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [marks, setMarks] = useState<Mark[]>([])
+  const [assessments, setAssessments] = useState<import('@/types').Assessment[]>([])
   const [ecdSheets, setEcdSheets] = useState<import('@/types').EcdChecklist[]>([])
 
   const [editOpen, setEditOpen] = useState(false)
@@ -128,10 +129,11 @@ export function StudentDetailPage() {
       catalogService.getAttendance(),
       catalogService.getInvoices(),
       catalogService.getMarks(undefined, id),
+      catalogService.getAssessments().catch(() => [] as import('@/types').Assessment[]),
       studentService.listExemptions?.(id) ?? Promise.resolve([]),
       studentService.listScholarships?.(id) ?? Promise.resolve([]),
       studentService.listTransfers?.(id) ?? Promise.resolve([]),
-    ]).then(([s, schoolCatalog, st, sub, sp, cl, ho, g, a, inv, m, ex, sch, xf]) => {
+    ]).then(([s, schoolCatalog, st, sub, sp, cl, ho, g, a, inv, m, assessments, ex, sch, xf]) => {
       setStudent(s)
       setClasses(schoolCatalog.classes)
       setTerms(schoolCatalog.terms)
@@ -145,6 +147,7 @@ export function StudentDetailPage() {
       setAttendance(a.filter((x) => x.studentId === id))
       setInvoices(inv.filter((x) => x.studentId === id))
       setMarks(m.filter((x) => x.studentId === id))
+      setAssessments(assessments)
       setExemptions(ex)
       setScholarships(sch)
       setTransfers(xf)
@@ -809,8 +812,13 @@ export function StudentDetailPage() {
                 {transfers.map((t) => (
                   <li key={t.id} className="py-2.5 text-sm">
                     <p className="font-medium">
-                      {classes.find((c) => c.id === t.fromClassId)?.name ?? t.fromClassId} →{' '}
-                      {classes.find((c) => c.id === t.toClassId)?.name ?? t.toClassId}
+                      {(() => {
+                        const fromName =
+                          classes.find((c) => c.id === t.fromClassId)?.name ?? t.fromClassId
+                        const toName =
+                          classes.find((c) => c.id === t.toClassId)?.name ?? t.toClassId
+                        return fromName === toName ? `Finished ${fromName}` : `${fromName} → ${toName}`
+                      })()}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {formatDate(t.date)}
@@ -881,7 +889,7 @@ export function StudentDetailPage() {
               key={sheet.id}
               sheet={sheet}
               learnerName={fullName(student)}
-              className={cls}
+              className={classes.find((c) => c.id === sheet.classId)?.name ?? cls}
               termName={terms.find((t) => t.id === sheet.termId)?.name}
             />
           ))}
@@ -889,18 +897,25 @@ export function StudentDetailPage() {
             <p className="text-sm text-muted-foreground">No marks available.</p>
           ) : marks.length === 0 ? null : (
             <ul className="divide-y divide-border/70">
-              {marks.map((m) => (
-                <li key={m.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <span>
-                    Score {m.score}
-                    {m.components?.length
-                      ? ` (${m.components.map((c) => `${c.label} ${c.score}/${c.maxScore}`).join(', ')})`
-                      : ''}{' '}
-                    · Grade {m.grade}
-                  </span>
-                  <StatusBadge status={m.status} />
-                </li>
-              ))}
+              {marks.map((m) => {
+                const assessment = assessments.find((row) => row.id === m.assessmentId)
+                const className = classes.find((row) => row.id === assessment?.classId)?.name
+                const termName = terms.find((row) => row.id === assessment?.termId)?.name
+                const where = [className, termName, assessment?.name].filter(Boolean).join(' · ')
+                return (
+                  <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span>
+                      {where ? <span className="font-medium">{where}. </span> : null}
+                      Score {m.score}
+                      {m.components?.length
+                        ? ` (${m.components.map((c) => `${c.label} ${c.score}/${c.maxScore}`).join(', ')})`
+                        : ''}{' '}
+                      · Grade {m.grade}
+                    </span>
+                    <StatusBadge status={m.status} />
+                  </li>
+                )
+              })}
             </ul>
           )}
         </TabsContent>

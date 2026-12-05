@@ -197,6 +197,10 @@ export const transferStudentSchema = z.object({
   date: isoDateSchema.optional(),
 })
 
+export const promoteYearSchema = z.object({
+  dryRun: z.boolean().default(true),
+})
+
 export const guardianCreateSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),

@@ -191,6 +191,8 @@ export interface Student {
   educationLevelId?: string
   academicYearId?: string
   termId?: string
+  /** Academic year id for which this learner was last moved up a class. */
+  lastPromotionYearId?: string
   /** Subjects the student is registered for. */
   subjectIds: string[]
   sportIds?: string[]
