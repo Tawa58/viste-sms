@@ -86,7 +86,13 @@ function ChampionSide({
   )
 }
 
-export function ClassChampionsCard({ students }: { students?: BestStudentRow[] }) {
+export function ClassChampionsCard({
+  students,
+  className,
+}: {
+  students?: BestStudentRow[]
+  className?: string
+}) {
   const [fetched, setFetched] = useState<BestStudentRow[] | null>(null)
 
   useEffect(() => {
@@ -109,7 +115,12 @@ export function ClassChampionsCard({ students }: { students?: BestStudentRow[] }
   const loading = rows == null
 
   return (
-    <Card className="border-amber-100 bg-gradient-to-b from-amber-50/80 to-white dark:border-amber-900/40 dark:from-amber-950/30 dark:to-card">
+    <Card
+      className={cn(
+        'border-amber-100 bg-gradient-to-b from-amber-50/80 to-white dark:border-amber-900/40 dark:from-amber-950/30 dark:to-card',
+        className,
+      )}
+    >
       <CardHeader className="p-3.5 pb-1.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
