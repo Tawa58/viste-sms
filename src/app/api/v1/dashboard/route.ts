@@ -1,12 +1,18 @@
 import { requireSession } from '@/server/auth/session'
 import { jsonOk, withApiHandler } from '@/server/http/handler'
-import { loadAcademicLevelPerformance } from '@/server/services/academic-performance-service'
+import {
+  loadAcademicLevelPerformance,
+  loadDashboardHighlights,
+} from '@/server/services/academic-performance-service'
 import { getDashboardBundle } from '@/server/services/catalog-service'
 
 export const GET = withApiHandler(async (request) => {
   const session = await requireSession(request)
   const { stats, recentPayments } = await getDashboardBundle(session)
-  const academicLevels = await loadAcademicLevelPerformance()
+  const [academicLevels, highlights] = await Promise.all([
+    loadAcademicLevelPerformance(),
+    loadDashboardHighlights(),
+  ])
   return jsonOk({
     stats,
     enrollment: [{ month: 'Now', students: stats.totalStudents }],
@@ -23,6 +29,7 @@ export const GET = withApiHandler(async (request) => {
     ],
     performance: [],
     academicLevels,
+    highlights,
     recentPayments,
     recentActivities: [
       {

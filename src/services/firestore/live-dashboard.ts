@@ -1,4 +1,5 @@
 import { summarizeAcademicPerformance } from '@/lib/academic-performance'
+import { summarizeDashboardHighlights } from '@/lib/dashboard-highlights'
 import type { DashboardStats, Payment, Staff, Student } from '@/types'
 import { invoiceBalance } from '@/lib/fees'
 import { firestoreSchool } from './school-repository'
@@ -137,14 +138,9 @@ export async function buildLiveDashboard() {
     subject: subjects.find((s) => s.id === subjectId)?.name ?? subjectId,
     average: n ? Math.round(sum / n) : 0,
   }))
-  const academicLevels = summarizeAcademicPerformance({
-    marks,
-    assessments,
-    classes,
-    students,
-    terms,
-    years,
-  })
+  const shared = { marks, assessments, classes, students, terms, years }
+  const academicLevels = summarizeAcademicPerformance(shared)
+  const highlights = summarizeDashboardHighlights({ ...shared, subjects, staff })
 
   const recentPayments: Payment[] = [...payments]
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
@@ -159,6 +155,7 @@ export async function buildLiveDashboard() {
     feeCollection,
     performance,
     academicLevels,
+    highlights,
     recentPayments,
     recentActivities,
   }

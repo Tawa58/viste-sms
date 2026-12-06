@@ -16,8 +16,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -33,7 +31,6 @@ import {
   ChartCard,
   ChartLegend,
   ChartTooltip,
-  GlowDot,
   chartAxisProps,
   chartGridProps,
 } from '@/components/shared/chart-chrome'
@@ -43,6 +40,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
 import type { AcademicLevelRow } from '@/lib/academic-performance'
+import { dailyEducationQuote } from '@/lib/daily-quote'
+import type { DashboardHighlights } from '@/lib/dashboard-highlights'
 import { catalogService, dashboardService, USE_SERVER_API } from '@/services/api'
 import { USE_MOCK_API } from '@/services/api/client'
 import { notify } from '@/lib/notify'
@@ -166,9 +165,8 @@ export function DashboardPage() {
   const { user, permissions } = useAuth()
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<DashboardStats | null>(null)
-  const [enrollment, setEnrollment] = useState<{ month: string; students: number }[]>([])
-  const [fees, setFees] = useState<{ month: string; collected: number; outstanding: number }[]>([])
   const [levels, setLevels] = useState<AcademicLevelRow[]>([])
+  const [highlights, setHighlights] = useState<DashboardHighlights>({ students: [], subjects: [] })
   const [payments, setPayments] = useState<Payment[]>([])
   const [activities, setActivities] = useState<
     { id: string; title: string; detail: string; at: string }[]
@@ -179,20 +177,18 @@ export function DashboardPage() {
     let mounted = true
     ;(async () => {
       try {
-        const [s, e, f, levelsRows, pay, act, an] = await Promise.all([
+        const [s, levelsRows, spotlight, pay, act, an] = await Promise.all([
           dashboardService.getStats(),
-          dashboardService.getEnrollmentTrend(),
-          dashboardService.getFeeCollection(),
           dashboardService.getAcademicLevels(),
+          dashboardService.getHighlights(),
           dashboardService.getRecentPayments(),
           dashboardService.getRecentActivities(),
           catalogService.getAnnouncements(),
         ])
         if (!mounted) return
         setStats(s)
-        setEnrollment(e)
-        setFees(f)
         setLevels(levelsRows)
+        setHighlights(spotlight)
         setPayments(pay.slice(0, 2))
         setActivities(act.slice(0, 3))
         setAnnouncements(an.filter((x) => x.status === 'PUBLISHED').slice(0, 2))
@@ -200,9 +196,8 @@ export function DashboardPage() {
         console.error(err)
         if (mounted) {
           setStats(emptyStats)
-          setEnrollment([])
-          setFees([])
           setLevels([])
+          setHighlights({ students: [], subjects: [] })
           setPayments([])
           setActivities([])
           setAnnouncements([])
@@ -405,113 +400,66 @@ export function DashboardPage() {
         </ChartCard>
       </div>
 
-      <div className={cn('grid gap-3', canFees ? 'xl:grid-cols-2' : 'xl:grid-cols-1')}>
-        {canFees && (
-          <ChartCard
-            title="Fee Collection"
-            description="Collected vs outstanding"
-            legend={
-              <ChartLegend
-                items={[
-                  { label: 'Collected', color: '#22d3ee' },
-                  { label: 'Outstanding', color: '#fb923c' },
-                ]}
-              />
-            }
-          >
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={fees} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} barGap={8}>
-                  <defs>
-                    <linearGradient id="feeCollected" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.95} />
-                      <stop offset="55%" stopColor="#0891b2" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="feeOutstanding" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95} />
-                      <stop offset="55%" stopColor="#fb923c" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid {...chartGridProps} />
-                  <XAxis dataKey="month" {...chartAxisProps} dy={6} />
-                  <YAxis
-                    {...chartAxisProps}
-                    width={40}
-                    tickFormatter={(value) =>
-                      Math.abs(Number(value)) >= 1000
-                        ? `${Math.round(Number(value) / 1000)}k`
-                        : String(value)
-                    }
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(14, 165, 233, 0.05)' }}
-                    content={
-                      <ChartTooltip valueFormatter={(v) => formatCurrency(v)} />
-                    }
-                  />
-                  <Bar
-                    dataKey="collected"
-                    name="Collected"
-                    fill="url(#feeCollected)"
-                    radius={[12, 12, 4, 4]}
-                    maxBarSize={22}
-                  />
-                  <Bar
-                    dataKey="outstanding"
-                    name="Outstanding"
-                    fill="url(#feeOutstanding)"
-                    radius={[12, 12, 4, 4]}
-                    maxBarSize={22}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-        )}
+      <div className="grid gap-3 xl:grid-cols-2">
+        <Card>
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-base">Best performing students</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Ranked from the latest released term results.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-1 p-4 pt-0">
+            {highlights.students.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No released term results yet.</p>
+            ) : (
+              highlights.students.map((row, index) => (
+                <div key={`${row.name}-${row.className}-${index}`} className="flex items-center gap-3 rounded-xl px-1 py-2">
+                  <span className="w-5 text-xs font-semibold tabular-nums text-slate-400">{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{row.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{row.className}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold tabular-nums">{row.average}%</p>
+                    <p className="text-xs text-muted-foreground">{row.grade}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
 
-        <ChartCard title="Student enrollment" description="Month-over-month headcount">
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={enrollment} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="enrollmentFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.55} />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity={0.16} />
-                    <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="enrollmentStroke" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#0891b2" />
-                    <stop offset="100%" stopColor="#22d3ee" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid {...chartGridProps} />
-                <XAxis dataKey="month" {...chartAxisProps} dy={6} />
-                <YAxis
-                  {...chartAxisProps}
-                  width={36}
-                  domain={[(min: number) => Math.max(0, Math.floor(min * 0.85)), (max: number) => Math.ceil(max * 1.08)]}
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  cursor={{ stroke: '#67e8f9', strokeWidth: 1, strokeDasharray: '3 4' }}
-                  content={<ChartTooltip />}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="students"
-                  name="Students"
-                  stroke="url(#enrollmentStroke)"
-                  strokeWidth={2.5}
-                  fill="url(#enrollmentFill)"
-                  dot={<GlowDot color="#0891b2" />}
-                  activeDot={<GlowDot color="#0891b2" />}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </ChartCard>
+        <Card>
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-base">Best passed subjects</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Pass rate from the same term, with the teacher for that subject.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-1 p-4 pt-0">
+            {highlights.subjects.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No passed subjects in the latest term yet.</p>
+            ) : (
+              highlights.subjects.map((row) => (
+                <div key={row.subject} className="flex items-center gap-3 rounded-xl px-1 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{row.subject}</p>
+                    <p className="truncate text-xs text-muted-foreground">{row.teacher}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold tabular-nums">{row.passRate}% passed</p>
+                    <p className="text-xs text-muted-foreground">{row.average}% average</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 text-center shadow-sm dark:border-border dark:bg-card">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Daily quote</p>
+        <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">{dailyEducationQuote()}</p>
       </div>
 
       <div
