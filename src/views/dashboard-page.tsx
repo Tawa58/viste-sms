@@ -38,7 +38,6 @@ import {
   chartGridProps,
 } from '@/components/shared/chart-chrome'
 import { DashboardSkeleton } from '@/components/shared/loading-state'
-import { SchoolLogo } from '@/components/shared/school-logo'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { FadeIn } from '@/components/shared/page-transition'
 import { Button } from '@/components/ui/button'
@@ -243,18 +242,15 @@ export function DashboardPage() {
   return (
     <div className="space-y-5">
       <FadeIn>
-        <div className="flex items-center gap-3">
-          <SchoolLogo size="lg" className="h-14 w-14 rounded-2xl shadow-sm" />
-          <div className="min-w-0">
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-              Dashboard
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {isAdminView
-                ? `Welcome back, ${user?.name?.split(' ')[0] ?? 'Admin'}. Viste High School.`
-                : `Welcome back, ${user?.name?.split(' ')[0] ?? 'Teacher'}.`}
-            </p>
-          </div>
+        <div className="space-y-0.5">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            Welcome back, {user?.name?.split(' ')[0] ?? 'there'}
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {isAdminView
+              ? "Here's today's snapshot."
+              : "Here's your classroom snapshot for today."}
+          </p>
         </div>
       </FadeIn>
 

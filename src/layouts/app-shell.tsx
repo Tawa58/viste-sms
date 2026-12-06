@@ -13,7 +13,6 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
 import { notify } from '@/lib/notify'
 import { SchoolLogo } from '@/components/shared/school-logo'
 import { ThemeToggle } from '@/components/shared/theme-toggle'
@@ -62,7 +61,7 @@ function SidebarNav({
   approvalsCount?: number
 }) {
   return (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-2 pb-4">
+    <nav className="flex-1 space-y-5 overflow-y-auto px-2 pb-4 pt-3">
       {groups.map((group) => (
         <div key={group.label}>
           {!collapsed && (
@@ -303,7 +302,7 @@ export function AppShell() {
     const match = roleMainNav.find(
       (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
     )
-    return match?.label ?? 'Viste High School'
+    return match?.label ?? 'Menu'
   }, [location.pathname, roleMainNav])
 
   const searchLinks = useMemo(
@@ -336,22 +335,10 @@ export function AppShell() {
     <div className="min-h-screen bg-background">
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-out lg:flex',
+          'fixed bottom-0 left-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-out lg:flex',
           collapsed ? 'w-[80px]' : 'w-[272px]',
         )}
       >
-        <div className={cn('flex items-center justify-between gap-2 px-4 py-5', collapsed && 'px-2')}>
-          <BrandMark compact={collapsed} />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight /> : <ChevronLeft />}
-          </Button>
-        </div>
         <SidebarNav
           collapsed={collapsed}
           groups={roleNav}
@@ -425,20 +412,17 @@ export function AppShell() {
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             >
-              <div className="flex items-center justify-between gap-2 px-4 py-4">
-                <BrandMark />
-                <div className="flex items-center gap-1">
-                  <ThemeToggle />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-sidebar-foreground hover:bg-sidebar-accent"
-                    onClick={() => setMobileOpen(false)}
-                    aria-label="Close menu"
-                  >
-                    <X />
-                  </Button>
-                </div>
+              <div className="flex items-center justify-end gap-1 px-4 py-4">
+                <ThemeToggle />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-sidebar-foreground hover:bg-sidebar-accent"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close menu"
+                >
+                  <X />
+                </Button>
               </div>
               <SidebarNav
                 collapsed={false}
@@ -480,31 +464,40 @@ export function AppShell() {
         )}
       </AnimatePresence>
 
-      <div
-        className={cn(
-          'transition-[padding] duration-300 ease-out',
-          collapsed ? 'lg:pl-[80px]' : 'lg:pl-[272px]',
-        )}
-      >
-        <header className="sticky top-0 z-30 border-b border-border/70 bg-card/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-          <div className="flex items-center gap-1.5 px-2 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
-            >
-              <Menu />
-            </Button>
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-border/70 bg-card pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+          >
+            <Menu />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden text-muted-foreground lg:inline-flex"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <ChevronRight /> : <ChevronLeft />}
+          </Button>
 
+          {location.pathname === '/dashboard' ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
               <SchoolLogo size="sm" className="hidden min-[380px]:block" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">Viste High School</p>
-                <p className="truncate text-xs text-muted-foreground">{pageTitle}</p>
+                <p className="truncate text-xs text-muted-foreground">Dashboard</p>
               </div>
             </div>
+          ) : (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{pageTitle}</p>
+            </div>
+          )}
 
             <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
               <DropdownMenu>
@@ -656,8 +649,14 @@ export function AppShell() {
               </DropdownMenu>
             </div>
           </div>
-        </header>
+      </header>
 
+      <div
+        className={cn(
+          'pt-[calc(3.5rem+env(safe-area-inset-top))] transition-[padding] duration-300 ease-out',
+          collapsed ? 'lg:pl-[80px]' : 'lg:pl-[272px]',
+        )}
+      >
         <main className="min-w-0 px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8">
           <PageTransition key={location.pathname}>
             <Outlet />
@@ -665,7 +664,6 @@ export function AppShell() {
         </main>
 
         <footer className="border-t border-border px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground sm:px-6">
-          Viste High School Management System ·{' '}
           <Link to="/settings" className="underline-offset-2 hover:underline">
             Settings
           </Link>
