@@ -415,7 +415,7 @@ export function StudentDashboardPage() {
       </FadeIn>
 
       <FadeIn delay={0.08}>
-        <ClassChampionsCard />
+        <ClassChampionsCard className="max-w-xl" />
       </FadeIn>
 
       <FadeIn delay={0.1}>
