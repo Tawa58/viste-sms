@@ -512,11 +512,54 @@ class MockDashboardService implements DashboardService {
     ])
   }
   getHighlights() {
+    const classBoards = [
+      {
+        className: 'ECD B',
+        students: [{ name: 'Sample learner A', average: 91, grade: 'A', as: 4, bs: 1, cs: 0 }],
+      },
+      {
+        className: 'Grade 1',
+        students: [{ name: 'Sample learner B', average: 88, grade: '9 units', as: 5, bs: 2, cs: 1 }],
+      },
+      {
+        className: 'Grade 4',
+        students: [{ name: 'Sample learner C', average: 82, grade: '8 units', as: 2, bs: 4, cs: 1 }],
+      },
+      {
+        className: 'Grade 7',
+        students: [{ name: 'Sample learner D', average: 79, grade: '8 units', as: 1, bs: 3, cs: 2 }],
+      },
+      {
+        className: 'Form 1',
+        students: [{ name: 'Sample learner E', average: 84, grade: 'A', as: 3, bs: 2, cs: 1 }],
+      },
+      {
+        className: 'Form 2 Eagle',
+        students: [
+          { name: 'Sample learner F', average: 86, grade: 'A', as: 4, bs: 2, cs: 1 },
+          { name: 'Sample learner G', average: 81, grade: 'B', as: 2, bs: 3, cs: 1 },
+          { name: 'Sample learner H', average: 76, grade: 'B', as: 1, bs: 4, cs: 2 },
+          { name: 'Sample learner I', average: 72, grade: 'C', as: 1, bs: 2, cs: 3 },
+          { name: 'Sample learner J', average: 69, grade: 'C', as: 0, bs: 2, cs: 4 },
+        ],
+      },
+      {
+        className: 'Form 4',
+        students: [{ name: 'Sample learner K', average: 80, grade: 'B', as: 2, bs: 3, cs: 1 }],
+      },
+      {
+        className: 'Form 6',
+        students: [{ name: 'Sample learner L', average: 77, grade: 'B', as: 2, bs: 2, cs: 2 }],
+      },
+    ]
     return mockRequest({
-      students: [
-        { name: 'Sample learner A', className: 'Form 2 Eagle', average: 86, grade: 'A' },
-        { name: 'Sample learner B', className: 'Grade 6', average: 78, grade: '8 units' },
-      ],
+      students: classBoards.map((board) => ({
+        name: board.students[0]?.name ?? 'Learner',
+        className: board.className,
+        average: board.students[0]?.average ?? 0,
+        grade: board.students[0]?.grade ?? '',
+      })),
+      classBoards,
       subjects: [
         { subject: 'Mathematics', teacher: 'Sample teacher', passRate: 92, average: 74 },
         { subject: 'English', teacher: 'Sample teacher', passRate: 81, average: 68 },

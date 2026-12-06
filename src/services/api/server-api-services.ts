@@ -423,7 +423,7 @@ export const apiDashboardService: DashboardService = {
     return (await loadDashboardOnce()).academicLevels ?? []
   },
   async getHighlights() {
-    return (await loadDashboardOnce()).highlights ?? { students: [], subjects: [] }
+    return (await loadDashboardOnce()).highlights ?? { students: [], subjects: [], classBoards: [] }
   },
   async getRecentPayments() {
     return (await loadDashboardOnce()).recentPayments
