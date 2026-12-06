@@ -511,6 +511,18 @@ class MockDashboardService implements DashboardService {
       { level: 'A-Level' as const, credit: 9, pass: 8, fail: 3 },
     ])
   }
+  getHighlights() {
+    return mockRequest({
+      students: [
+        { name: 'Sample learner A', className: 'Form 2 Eagle', average: 86, grade: 'A' },
+        { name: 'Sample learner B', className: 'Grade 6', average: 78, grade: '8 units' },
+      ],
+      subjects: [
+        { subject: 'Mathematics', teacher: 'Sample teacher', passRate: 92, average: 74 },
+        { subject: 'English', teacher: 'Sample teacher', passRate: 81, average: 68 },
+      ],
+    })
+  }
   getRecentPayments() {
     return mockRequest([...payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 5))
   }

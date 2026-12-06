@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   Bell,
@@ -662,9 +662,7 @@ export function AppShell() {
         </main>
 
         <footer className="border-t border-border px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground sm:px-6">
-          <Link to="/settings" className="underline-offset-2 hover:underline">
-            Settings
-          </Link>
+          School management system version 1.8
         </footer>
       </div>
 
