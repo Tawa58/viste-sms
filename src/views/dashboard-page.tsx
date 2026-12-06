@@ -39,7 +39,6 @@ import {
 } from '@/components/shared/chart-chrome'
 import { DashboardSkeleton } from '@/components/shared/loading-state'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { FadeIn } from '@/components/shared/page-transition'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
@@ -241,19 +240,6 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <FadeIn>
-        <div className="space-y-0.5">
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-            Welcome back, {user?.name?.split(' ')[0] ?? 'there'}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {isAdminView
-              ? "Here's today's snapshot."
-              : "Here's your classroom snapshot for today."}
-          </p>
-        </div>
-      </FadeIn>
-
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <SoftStat
           label="Students"
