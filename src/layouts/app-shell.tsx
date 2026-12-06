@@ -98,9 +98,9 @@ function SidebarNav({
                         <img
                           src={item.iconSrc}
                           alt=""
-                          width={32}
-                          height={32}
-                          className="h-8 w-8 rounded-[10px] object-cover shadow-sm"
+                          width={28}
+                          height={28}
+                          className="h-7 w-7 object-contain"
                         />
                         {collapsed && item.badge === 'approvals' && approvalsCount > 0 ? (
                           <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
@@ -131,7 +131,7 @@ function SidebarNav({
                   collapsed && 'justify-center px-2',
                 )}
               >
-                <img src={logoutIconSrc} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-[10px] object-cover shadow-sm" />
+                <img src={logoutIconSrc} alt="" width={28} height={28} className="h-7 w-7 shrink-0 object-contain" />
                 {!collapsed && <span className="truncate">Log out</span>}
               </button>
             ) : null}
