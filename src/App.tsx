@@ -70,6 +70,7 @@ function lazyPage<T extends ComponentType<object>>(
 
 const LoginPage = lazyPage(() => import('@/views/login-page'), 'LoginPage')
 const DashboardPage = lazyPage(() => import('@/views/dashboard-page'), 'DashboardPage')
+const BestStudentsPage = lazyPage(() => import('@/views/best-students-page'), 'BestStudentsPage')
 const StudentsPage = lazyPage(() => import('@/views/students-page'), 'StudentsPage')
 const StudentDetailPage = lazyPage(() => import('@/views/student-detail-page'), 'StudentDetailPage')
 const TeachersPage = lazyPage(() => import('@/views/teachers-page'), 'TeachersPage')
@@ -184,6 +185,7 @@ export default function App() {
               <Route element={<RoleRoute />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<DashboardRoute />} />
+                <Route path="/dashboard/best-students" element={<BestStudentsPage />} />
                 <Route path="/my" element={<StudentOnlyRoute />}>
                   <Route index element={<Navigate to="/dashboard" replace />} />
                   <Route path="profile" element={<MyProfilePage />} />

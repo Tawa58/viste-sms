@@ -4,9 +4,11 @@ import {
   type AcademicLevelName,
   type ResultStanding,
 } from '@/lib/academic-performance'
+import { EDUCATION_LEVELS, resolveEducationLevelId } from '@/lib/education-levels'
 import {
   gradeFromPercent,
   unitFromPercent,
+  unitNumberFromLabel,
   DEFAULT_PRIMARY_UNIT_BANDS,
   PREVIEW_FORM_1_4_BANDS,
   PREVIEW_FORM_5_6_BANDS,
@@ -28,13 +30,30 @@ export type BestSubjectRow = {
   average: number
 }
 
+export type ClassBoardStudent = {
+  name: string
+  average: number
+  grade: string
+  as: number
+  bs: number
+  cs: number
+}
+
+export type ClassBoard = {
+  className: string
+  students: ClassBoardStudent[]
+}
+
 export type DashboardHighlights = {
+  /** Number one in each class, ordered from the youngest class up to Form 6. */
   students: BestStudentRow[]
+  /** Up to five learners per class, same order. */
+  classBoards: ClassBoard[]
   subjects: BestSubjectRow[]
 }
 
 export function emptyDashboardHighlights(): DashboardHighlights {
-  return { students: [], subjects: [] }
+  return { students: [], subjects: [], classBoards: [] }
 }
 
 type MarkRow = {
@@ -82,6 +101,7 @@ type Scored = {
   subjectId: string
   standing: ResultStanding
   percent: number
+  grade?: string | null
 }
 
 function gradeLabel(stage: AcademicLevelName, percent: number): string {
@@ -141,6 +161,7 @@ export function summarizeDashboardHighlights(input: {
       subjectId: assessment.subjectId || '',
       standing,
       percent,
+      grade: mark.grade,
     })
   }
 
@@ -160,25 +181,16 @@ export function summarizeDashboardHighlights(input: {
     bySubject.set(row.subjectId, subjects)
   }
 
-  const students: BestStudentRow[] = [...byStudent.entries()]
-    .map(([studentId, rows]) => {
-      const student = studentById.get(studentId)
-      const classId = rows.find((row) => row.classId)?.classId || student?.classId
-      const cls = classId ? classById.get(classId) : undefined
-      const stageCounts = new Map<AcademicLevelName, number>()
-      for (const row of rows) stageCounts.set(row.stage, (stageCounts.get(row.stage) ?? 0) + 1)
-      const stage = [...stageCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'High school'
-      const average = mean(rows.map((row) => row.percent))
-      const name = [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim() || 'Learner'
-      return {
-        name,
-        className: cls?.name || 'Class not set',
-        average,
-        grade: gradeLabel(stage, average),
-      }
-    })
-    .sort((a, b) => b.average - a.average || a.name.localeCompare(b.name))
-    .slice(0, 5)
+  const classBoards = classBoardsFrom(byStudent, studentById, classById)
+  const students: BestStudentRow[] = classBoards.map((board) => {
+    const top = board.students[0]
+    return {
+      name: top?.name || 'Learner',
+      className: board.className,
+      average: top?.average ?? 0,
+      grade: top?.grade || '',
+    }
+  })
 
   const subjects: BestSubjectRow[] = [...bySubject.entries()]
     .map(([subjectId, rows]) => {
@@ -198,7 +210,91 @@ export function summarizeDashboardHighlights(input: {
     .slice(0, 5)
     .map(({ subject, teacher, passRate, average }) => ({ subject, teacher, passRate, average }))
 
-  return { students, subjects }
+  return { students, classBoards, subjects }
+}
+
+function classBoardsFrom(
+  byStudent: Map<string, Scored[]>,
+  studentById: Map<string, StudentRow>,
+  classById: Map<string, ClassRow>,
+): ClassBoard[] {
+  type Bucket = { className: string; classOrder: number; students: ClassBoardStudent[] }
+  const buckets = new Map<string, Bucket>()
+
+  for (const [studentId, rows] of byStudent) {
+    const student = studentById.get(studentId)
+    const classId = rows.find((row) => row.classId)?.classId || student?.classId || 'unknown'
+    const cls = classById.get(classId)
+    const className = cls?.name || 'Class not set'
+    const stageCounts = new Map<AcademicLevelName, number>()
+    for (const row of rows) stageCounts.set(row.stage, (stageCounts.get(row.stage) ?? 0) + 1)
+    const stage = [...stageCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'High school'
+    const average = mean(rows.map((row) => row.percent))
+    const letters = { as: 0, bs: 0, cs: 0 }
+    for (const row of rows) {
+      const letter = abcLetter(row.stage, row.grade, row.percent)
+      if (letter === 'A') letters.as += 1
+      else if (letter === 'B') letters.bs += 1
+      else if (letter === 'C') letters.cs += 1
+    }
+    const bucket = buckets.get(classId) ?? {
+      className,
+      classOrder: classOrder(cls, className),
+      students: [],
+    }
+    bucket.students.push({
+      name: [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim() || 'Learner',
+      average,
+      grade: gradeLabel(stage, average),
+      ...letters,
+    })
+    buckets.set(classId, bucket)
+  }
+
+  return [...buckets.values()]
+    .sort((a, b) => a.classOrder - b.classOrder || a.className.localeCompare(b.className))
+    .map((bucket) => ({
+      className: bucket.className,
+      students: bucket.students
+        .sort((a, b) => b.average - a.average || a.name.localeCompare(b.name))
+        .slice(0, 5)
+        .map(({ name, average, grade, as, bs, cs }) => ({ name, average, grade, as, bs, cs })),
+    }))
+}
+
+function classOrder(cls: ClassRow | undefined, className: string): number {
+  const id = resolveEducationLevelId(cls?.educationLevelId || cls?.level || cls?.name || className)
+  const sequence = EDUCATION_LEVELS.find((level) => level.id === id)?.sequence
+  return sequence ?? 99
+}
+
+function abcLetter(
+  stage: AcademicLevelName,
+  grade: string | null | undefined,
+  percent: number,
+): 'A' | 'B' | 'C' | null {
+  const unit = unitNumberFromLabel(grade)
+  if (stage === 'Primary' && unit != null) {
+    if (unit >= 9) return 'A'
+    if (unit === 8) return 'B'
+    if (unit === 7) return 'C'
+    return null
+  }
+  const letter = (grade ?? '').trim().toUpperCase().replace(/[^A-Z]/g, '')
+  if (letter === 'A' || letter === 'B' || letter === 'C') return letter
+  if (stage === 'Primary') {
+    const derived = unitFromPercent(percent, DEFAULT_PRIMARY_UNIT_BANDS)
+    if (derived >= 9) return 'A'
+    if (derived === 8) return 'B'
+    if (derived === 7) return 'C'
+    return null
+  }
+  const derived = gradeFromPercent(
+    percent,
+    stage === 'A-Level' ? PREVIEW_FORM_5_6_BANDS : PREVIEW_FORM_1_4_BANDS,
+  )
+  if (derived === 'A' || derived === 'B' || derived === 'C') return derived
+  return null
 }
 
 function teacherLabel(

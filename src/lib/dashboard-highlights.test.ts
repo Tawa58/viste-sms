@@ -7,11 +7,15 @@ const base = {
     { id: 't1', academicYearId: 'ay-2026', sequence: 1, startDate: '2026-09-01' },
     { id: 't-old', academicYearId: 'ay-2025', sequence: 3, startDate: '2026-05-01' },
   ],
-  classes: [{ id: 'f2', name: 'Form 2 Eagle', educationLevelId: 'form-2' }],
+  classes: [
+    { id: 'g6', name: 'Grade 6', educationLevelId: 'grade-6' },
+    { id: 'f2', name: 'Form 2 Eagle', educationLevelId: 'form-2' },
+  ],
   students: [
     { id: 's-high', status: 'ACTIVE', firstName: 'Tendai', lastName: 'Moyo', classId: 'f2' },
     { id: 's-mid', status: 'ACTIVE', firstName: 'Rudo', lastName: 'Ncube', classId: 'f2' },
     { id: 's-old', status: 'ACTIVE', firstName: 'Old', lastName: 'Result', classId: 'f2' },
+    { id: 's-g6', status: 'ACTIVE', firstName: 'Tariro', lastName: 'Dube', classId: 'g6' },
   ],
   subjects: [
     { id: 'math', name: 'Mathematics', teacherIds: ['t-math'] },
@@ -55,6 +59,15 @@ describe('dashboard highlights', () => {
           subjectId: 'math',
           maxScore: 100,
         },
+        {
+          id: 'a-g6',
+          type: 'TERMLY',
+          status: 'PUBLISHED',
+          classId: 'g6',
+          termId: 't1',
+          subjectId: 'math',
+          maxScore: 100,
+        },
       ],
       marks: [
         { assessmentId: 'a-math', studentId: 's-high', score: 90, grade: 'A' },
@@ -62,11 +75,16 @@ describe('dashboard highlights', () => {
         { assessmentId: 'a-math', studentId: 's-mid', score: 55, grade: 'C' },
         { assessmentId: 'a-eng', studentId: 's-mid', score: 30, grade: 'U' },
         { assessmentId: 'a-old', studentId: 's-old', score: 99, grade: 'A' },
+        { assessmentId: 'a-g6', studentId: 's-g6', score: 88, grade: '8' },
       ],
     })
 
-    expect(rows.students.map((row) => row.name)).toEqual(['Tendai Moyo', 'Rudo Ncube'])
-    expect(rows.students[0]).toMatchObject({ className: 'Form 2 Eagle', average: 85, grade: 'A' })
+    expect(rows.students.map((row) => `${row.className}:${row.name}`)).toEqual([
+      'Grade 6:Tariro Dube',
+      'Form 2 Eagle:Tendai Moyo',
+    ])
+    expect(rows.classBoards[1]?.students[0]).toMatchObject({ as: 1, bs: 1, cs: 0, average: 85 })
+    expect(rows.classBoards[1]?.students.map((row) => row.name)).toEqual(['Tendai Moyo', 'Rudo Ncube'])
     expect(rows.subjects[0]).toMatchObject({
       subject: 'Mathematics',
       teacher: 'Grace Dube',

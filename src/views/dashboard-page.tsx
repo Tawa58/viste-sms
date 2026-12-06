@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   FileWarning,
   GraduationCap,
+  Medal,
   Megaphone,
   Plus,
   Receipt,
@@ -166,7 +167,11 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [levels, setLevels] = useState<AcademicLevelRow[]>([])
-  const [highlights, setHighlights] = useState<DashboardHighlights>({ students: [], subjects: [] })
+  const [highlights, setHighlights] = useState<DashboardHighlights>({
+    students: [],
+    subjects: [],
+    classBoards: [],
+  })
   const [payments, setPayments] = useState<Payment[]>([])
   const [activities, setActivities] = useState<
     { id: string; title: string; detail: string; at: string }[]
@@ -197,7 +202,7 @@ export function DashboardPage() {
         if (mounted) {
           setStats(emptyStats)
           setLevels([])
-          setHighlights({ students: [], subjects: [] })
+          setHighlights({ students: [], subjects: [], classBoards: [] })
           setPayments([])
           setActivities([])
           setAnnouncements([])
@@ -400,56 +405,80 @@ export function DashboardPage() {
         </ChartCard>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-2">
-        <Card>
-          <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-base">Best performing students</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Ranked from the latest released term results.
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+        <Card className="border-amber-100 bg-gradient-to-b from-amber-50/80 to-white dark:border-amber-900/40 dark:from-amber-950/30 dark:to-card">
+          <CardHeader className="p-3.5 pb-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                Best performing students
+              </CardTitle>
+              <Medal className="h-5 w-5 shrink-0 text-amber-500" aria-hidden />
+            </div>
+            <p className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80">
+              Number one in each class, from the latest released term, up to Form 6.
             </p>
           </CardHeader>
-          <CardContent className="space-y-1 p-4 pt-0">
+          <CardContent className="flex flex-col gap-0.5 p-3.5 pt-1">
             {highlights.students.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No released term results yet.</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">No released term results yet.</p>
             ) : (
-              highlights.students.map((row, index) => (
-                <div key={`${row.name}-${row.className}-${index}`} className="flex items-center gap-3 rounded-xl px-1 py-2">
-                  <span className="w-5 text-xs font-semibold tabular-nums text-slate-400">{index + 1}</span>
+              highlights.students.map((row) => (
+                <div
+                  key={`${row.className}-${row.name}`}
+                  className="flex items-center gap-2 rounded-lg px-1.5 py-0.5"
+                >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{row.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{row.className}</p>
+                    <p className="truncate text-[11px] font-medium leading-tight text-slate-800 dark:text-slate-100">
+                      {row.name}
+                    </p>
+                    <p className="truncate text-[10px] leading-tight text-amber-700/80">{row.className}</p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold tabular-nums">{row.average}%</p>
-                    <p className="text-xs text-muted-foreground">{row.grade}</p>
-                  </div>
+                  <p className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                    {row.average}%
+                  </p>
+                  <Medal className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="Number 1" />
                 </div>
               ))
             )}
+            <Button variant="outline" size="sm" className="mt-2 w-full justify-between" asChild>
+              <Link to="/dashboard/best-students">
+                View more
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="p-4 pb-2">
-            <CardTitle className="text-base">Best passed subjects</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Pass rate from the same term, with the teacher for that subject.
+        <Card className="border-teal-100 bg-gradient-to-b from-teal-50/80 to-white dark:border-teal-900/40 dark:from-teal-950/30 dark:to-card">
+          <CardHeader className="p-3.5 pb-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-sm font-semibold text-teal-800 dark:text-teal-200">
+                Best passed subjects
+              </CardTitle>
+              <Medal className="h-5 w-5 shrink-0 text-amber-500" aria-hidden />
+            </div>
+            <p className="text-[11px] font-medium text-teal-700/80 dark:text-teal-300/80">
+              Strongest pass rates, with the teacher for that subject.
             </p>
           </CardHeader>
-          <CardContent className="space-y-1 p-4 pt-0">
+          <CardContent className="space-y-0.5 p-3.5 pt-1">
             {highlights.subjects.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No passed subjects in the latest term yet.</p>
+              <p className="py-6 text-center text-xs text-muted-foreground">No passed subjects in the latest term yet.</p>
             ) : (
-              highlights.subjects.map((row) => (
-                <div key={row.subject} className="flex items-center gap-3 rounded-xl px-1 py-2">
+              highlights.subjects.map((row, index) => (
+                <div key={row.subject} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{row.subject}</p>
-                    <p className="truncate text-xs text-muted-foreground">{row.teacher}</p>
+                    <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{row.subject}</p>
+                    <p className="truncate text-[10px] text-muted-foreground">{row.teacher}</p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold tabular-nums">{row.passRate}% passed</p>
-                    <p className="text-xs text-muted-foreground">{row.average}% average</p>
-                  </div>
+                  <p className="shrink-0 text-[11px] font-semibold tabular-nums text-teal-800 dark:text-teal-200">
+                    {row.passRate}% passed
+                  </p>
+                  {index === 0 ? (
+                    <Medal className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="Number 1" />
+                  ) : (
+                    <span className="w-3.5 shrink-0" />
+                  )}
                 </div>
               ))
             )}
