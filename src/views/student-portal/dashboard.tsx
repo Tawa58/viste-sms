@@ -25,6 +25,7 @@ import {
   scoreTone,
   shortDate,
 } from '@/components/student-portal/portal-ui'
+import { ClassChampionsCard } from '@/components/dashboard/class-champions-card'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
@@ -411,6 +412,10 @@ export function StudentDashboardPage() {
             to="/my/subjects"
           />
         </div>
+      </FadeIn>
+
+      <FadeIn delay={0.08}>
+        <ClassChampionsCard />
       </FadeIn>
 
       <FadeIn delay={0.1}>

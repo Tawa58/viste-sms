@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -42,7 +42,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/contexts/auth-context'
 import type { AcademicLevelRow } from '@/lib/academic-performance'
 import { dailyEducationQuote } from '@/lib/daily-quote'
-import type { BestStudentRow, DashboardHighlights } from '@/lib/dashboard-highlights'
+import type { DashboardHighlights } from '@/lib/dashboard-highlights'
+import { ClassChampionsCard } from '@/components/dashboard/class-champions-card'
 import { catalogService, dashboardService, USE_SERVER_API } from '@/services/api'
 import { USE_MOCK_API } from '@/services/api/client'
 import { notify } from '@/lib/notify'
@@ -159,85 +160,6 @@ function FeedCard({
         {action}
       </CardContent>
     </Card>
-  )
-}
-
-function FirstPlaceMedal({ className }: { className?: string }) {
-  const rawId = useId().replace(/:/g, '')
-  const face = `gold-face-${rawId}`
-  const rim = `gold-rim-${rawId}`
-  return (
-    <svg viewBox="0 0 40 48" className={className} role="img" aria-label="1st place">
-      <defs>
-        <linearGradient id={rim} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fff7d6" />
-          <stop offset="55%" stopColor="#f59e0b" />
-          <stop offset="100%" stopColor="#b45309" />
-        </linearGradient>
-        <linearGradient id={face} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fde68a" />
-          <stop offset="48%" stopColor="#fbbf24" />
-          <stop offset="100%" stopColor="#d97706" />
-        </linearGradient>
-      </defs>
-      <path d="M13 1.5h6.2L21 16h-9.2z" fill="#dc2626" />
-      <path d="M20.8 1.5H27L28.2 16H19.6z" fill="#1d4ed8" />
-      <path d="M16.2 1.5h3.6L20.4 14h-5.2z" fill="#f87171" />
-      <path d="M20.2 1.5h3.6l.6 12.5h-5.2z" fill="#60a5fa" />
-      <circle cx="20" cy="31" r="12.2" fill={`url(#${rim})`} />
-      <circle cx="20" cy="31" r="9.4" fill={`url(#${face})`} />
-      <circle cx="20" cy="31" r="7.1" fill="none" stroke="#fff7d6" strokeWidth="0.9" />
-      <text
-        x="20"
-        y="35.2"
-        textAnchor="middle"
-        fontFamily="ui-sans-serif, system-ui, sans-serif"
-        fontSize="12"
-        fontWeight="700"
-        fill="#92400e"
-      >
-        1
-      </text>
-    </svg>
-  )
-}
-
-function ChampionSide({
-  rows,
-  align,
-}: {
-  rows: BestStudentRow[]
-  align: 'start' | 'end'
-}) {
-  return (
-    <div className="min-w-0 flex-1 space-y-1">
-      {rows.map((row) => (
-        <div
-          key={`${row.className}-${row.name}`}
-          className={cn(
-            'flex items-center gap-1.5',
-            align === 'end' ? 'justify-end' : 'justify-start',
-          )}
-        >
-          {align === 'end' ? (
-            <p className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
-              {row.average}%
-            </p>
-          ) : null}
-          <div className={cn('min-w-0', align === 'end' ? 'text-right' : 'text-left')}>
-            <p className="truncate text-[11px] font-medium leading-tight text-slate-800 dark:text-slate-100">
-              {row.name}
-            </p>
-            <p className="truncate text-[10px] leading-tight text-amber-700/80">{row.className}</p>
-          </div>
-          {align === 'start' ? (
-            <p className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
-              {row.average}%
-            </p>
-          ) : null}
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -485,46 +407,7 @@ export function DashboardPage() {
       </div>
 
       <div className="grid items-start gap-3 xl:grid-cols-2">
-        <Card className="border-amber-100 bg-gradient-to-b from-amber-50/80 to-white dark:border-amber-900/40 dark:from-amber-950/30 dark:to-card">
-          <CardHeader className="p-3.5 pb-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <CardTitle className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                  Best performing students
-                </CardTitle>
-                <p className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80">
-                  Number one in each class, from the latest released term, up to Form 6.
-                </p>
-              </div>
-              <FirstPlaceMedal className="h-11 w-9 shrink-0" />
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col p-3.5 pt-1">
-            {highlights.students.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">No released term results yet.</p>
-            ) : highlights.students.length === 1 ? (
-              <ChampionSide rows={highlights.students} align="start" />
-            ) : (
-              <div className="flex items-stretch">
-                <ChampionSide
-                  rows={highlights.students.slice(0, Math.ceil(highlights.students.length / 2))}
-                  align="start"
-                />
-                <div className="mx-3 w-px shrink-0 bg-amber-400/80" aria-hidden />
-                <ChampionSide
-                  rows={highlights.students.slice(Math.ceil(highlights.students.length / 2))}
-                  align="end"
-                />
-              </div>
-            )}
-            <Button variant="outline" size="sm" className="mt-2 w-full justify-between" asChild>
-              <Link to="/dashboard/best-students">
-                View more
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <ClassChampionsCard students={highlights.students} />
 
         <Card className="border-teal-100 bg-gradient-to-b from-teal-50/80 to-white dark:border-teal-900/40 dark:from-teal-950/30 dark:to-card">
           <CardHeader className="p-3.5 pb-1.5">
