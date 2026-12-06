@@ -34,7 +34,7 @@ import { StudentNotificationsBell } from '@/components/student-portal/student-no
 import { useAuth } from '@/contexts/auth-context'
 import { StudentPortalProvider } from '@/contexts/student-portal-context'
 import { StaffYearWelcome, StudentPromotionWelcome } from '@/components/shared/promotion-celebration'
-import { getMainNavForRole, getNavGroupsForRole, type NavGroup } from '@/lib/navigation'
+import { getMainNavForRole, getNavGroupsForRole, logoutIconSrc, type NavGroup } from '@/lib/navigation'
 import { canAccessPath } from '@/lib/roles'
 import { catalogService } from '@/services/api'
 import { cn } from '@/lib/utils'
@@ -71,7 +71,6 @@ function SidebarNav({
           )}
           <div className="space-y-1">
             {group.items.map((item) => {
-              const Icon = item.icon
               return (
                 <NavLink
                   key={item.to}
@@ -79,7 +78,7 @@ function SidebarNav({
                   end={item.to === '/hr' || item.to === '/payroll'}
                   className={({ isActive }) =>
                     cn(
-                      'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-black transition-colors duration-150 hover:bg-sidebar-accent dark:text-sidebar-foreground',
+                      'group relative flex items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-medium text-black transition-colors duration-150 hover:bg-sidebar-accent dark:text-sidebar-foreground',
                       isActive && 'bg-sidebar-accent font-semibold text-black shadow-sm dark:text-sidebar-accent-foreground',
                       collapsed && 'justify-center px-2',
                     )
@@ -96,13 +95,12 @@ function SidebarNav({
                         <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-primary" />
                       )}
                       <span className="relative shrink-0">
-                        <Icon
-                          className={cn(
-                            'h-4 w-4 transition-colors',
-                            isActive
-                              ? 'text-primary dark:text-primary'
-                              : 'text-accent group-hover:text-primary dark:text-accent',
-                          )}
+                        <img
+                          src={item.iconSrc}
+                          alt=""
+                          width={32}
+                          height={32}
+                          className="h-8 w-8 rounded-[10px] object-cover shadow-sm"
                         />
                         {collapsed && item.badge === 'approvals' && approvalsCount > 0 ? (
                           <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
@@ -129,11 +127,11 @@ function SidebarNav({
                 onClick={onLogout}
                 title="Log out"
                 className={cn(
-                  'group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-black transition-colors duration-150 hover:bg-sidebar-accent dark:text-sidebar-foreground',
+                  'group flex w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-medium text-black transition-colors duration-150 hover:bg-sidebar-accent dark:text-sidebar-foreground',
                   collapsed && 'justify-center px-2',
                 )}
               >
-                <LogOut className="h-4 w-4 shrink-0 text-accent transition-colors group-hover:text-destructive" />
+                <img src={logoutIconSrc} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-[10px] object-cover shadow-sm" />
                 {!collapsed && <span className="truncate">Log out</span>}
               </button>
             ) : null}
